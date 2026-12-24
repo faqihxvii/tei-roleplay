@@ -79,7 +79,8 @@ test('components use theme utilities, never Tailwind arbitrary values', () => {
 });
 
 test('the scale stays small', () => {
-  const count = (prefix: string) => [...tokens.matchAll(new RegExp(`^\\s*--${prefix}-[a-z0-9-]+:`, 'gm'))].filter(m => !m[0].includes('--line-height')).length;
+  // Names, not declarations: the projector and the phone each give some steps their own value.
+  const count = (prefix: string) => new Set([...tokens.matchAll(new RegExp(`^\\s*--${prefix}-[a-z0-9-]+:`, 'gm'))].map(m => m[0].trim()).filter(m => !m.includes('--line-height'))).size;
   assert.ok(count('text') <= 11, 'type sizes');
   assert.equal(count('font-weight'), 4, 'weights');
   assert.equal(count('font') - count('font-weight'), 2, 'families');

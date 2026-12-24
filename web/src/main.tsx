@@ -11,6 +11,8 @@ import './styles/index.css';
 const Host = lazy(() => import('./Host').then(m => ({ default: m.Host })));
 
 const isHost = location.pathname.replace(/\/+$/, '') === '/host';
+// Each surface has its own base size, so one layout fits every window (styles/tokens.css).
+document.documentElement.dataset.surface = isHost ? 'proyektor' : 'hp';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

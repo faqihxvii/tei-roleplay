@@ -193,6 +193,32 @@
 }
 
 /*
+ * ---------- Fitting the window ----------
+ * Every size is in rem, so the root size scales a whole screen as one piece. A laptop's browser bars
+ * leave far less height than its screen has (1366×768 shows about 1366×625), and so do a phone's.
+ *   Projector: drawn for 1280×720 and scaled to the window, smaller or larger. Headlines follow the
+ *   same scale instead of the window's width alone.
+ *   Phone: a little smaller on a short window, never larger, and always relative to the player's own
+ *   text size. svh, not dvh, so nothing resizes while the address bar slides away.
+ */
+@media screen {
+  :root[data-surface='proyektor'] {
+    font-size: clamp(11px, min(1.25vw, 2.2222vh), 40px);
+    --text-display-sm: 1.6rem;
+    --text-display-md: 2.5rem;
+    --text-display-lg: 3.875rem;
+    --text-display-xl: 6.25rem;
+    --spacing-gutter: 2.4rem;
+  }
+  :root[data-surface='hp'] {
+    font-size: clamp(87.5%, 2.15svh, 100%);
+    --text-2xs: 0.86rem;
+    --text-xs: 0.9rem;
+    --spacing-tap: max(2.75rem, 44px);
+  }
+}
+
+/*
  * Phases. `data-phase` on a screen's root sets its field and the text that stands on it; the value
  * comes from phaseOf() in text.ts. On red, pink-300 and near-black every quiet or coloured text
  * token becomes the field's own ink, so `text-muted` or `text-danger` can never fail contrast there.
