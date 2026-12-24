@@ -64,9 +64,10 @@ export function CrisisPhoto({ id, year }: { id: string; year: number }) {
   const art = useArt();
   const photo = art.foto[id];
   if (!photo) return <CrisisArt id={id} className="fp-photo" caption={`Ilustrasi: krisis tahun ${year}`} />;
+  // Decoded with the page, so a facilitator who prints the Edisi Khusus at once gets no empty frames.
   return (
     <figure className="fp-photo">
-      <img src={`/art/${photo.file}`} alt={photo.alt} width={960} height={640} decoding="async" />
+      <img src={`/art/${photo.file}`} alt={photo.alt} width={960} height={640} decoding="sync" />
       <figcaption>Foto: {photo.credit}</figcaption>
     </figure>
   );

@@ -89,9 +89,10 @@ export function causeLabel(cause: string, decisions?: YearDecisions): string {
   }
 }
 
-/** One line per choice, as the class sees it during the reveal. */
-export function describeDecision(decision: Decision, bunga: number): string[] {
+/** One line per choice, as the class sees it during the reveal. Pemula has no levers, so only its card. */
+export function describeDecision(decision: Decision, bunga: number, pemula: boolean): string[] {
   const lines: string[] = [decision.cardId ? `Kartu: ${getCard(decision.cardId).name}` : 'Tidak memainkan kartu'];
+  if (pemula) return lines;
   switch (decision.role) {
     case 'pemerintah':
       lines.push(decision.pajak === 1 ? 'Pajak naik' : decision.pajak === -1 ? 'Pajak turun' : 'Pajak tetap');
@@ -105,7 +106,7 @@ export function describeDecision(decision: Decision, bunga: number): string[] {
       break;
     case 'buruh':
       lines.push(['Tidak menuntut upah', 'Tuntutan upah moderat', 'Tuntutan upah tinggi'][decision.upah]!);
-      if (decision.mogok) lines.push('MOGOK');
+      if (decision.mogok) lines.push('Mogok');
       break;
     case 'masyarakat':
       lines.push({ hemat: 'Konsumsi hemat', biasa: 'Konsumsi biasa', belanja: 'Konsumsi belanja' }[decision.konsumsi]);

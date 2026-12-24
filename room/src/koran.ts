@@ -17,8 +17,6 @@ export interface FrontPage {
   headline: string;
   subheadline: string;
   voices: { who: string; text: string }[];
-  /** Public indicators at the start of the year (before the crisis) and at its end. */
-  indicators: { stat: Indicator; from: number; to: number }[];
   ad: string;
   tags: HeadlineTag[];
   variantIds: string[];
@@ -188,7 +186,6 @@ export function buildFrontPage(input: FrontPageInput): FrontPage {
     headline,
     subheadline,
     voices,
-    indicators: INDICATORS.map(stat => ({ stat, from: before[stat], to: log.statsAfter[stat] })),
     ad,
     tags,
     variantIds,

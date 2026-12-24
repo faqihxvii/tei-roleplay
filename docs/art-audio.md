@@ -6,7 +6,7 @@ Untuk ilustrator, animator, sound designer, dan engineer yang memasang aset mere
 
 ## Arah
 
-**Merek TEI**, dengan sumber economic.co.id dan feed Instagram @theeconomicinfluence: tata letak editorial yang lapang di atas putih gading, merah TEI untuk penekanan, judul Geist yang rapat, sudut tegas, dan garis tipis. Dari sampul feed kita ambil rumus judulnya: klaim ditulis tebal merah, lalu penjelasannya langsung menyusul dalam warna hitam. Koran satir *Harian TEI* tetap ada sebagai cerita di dalam permainan, ditata seperti sampul postingan TEI. Ilustrasi tetap bergaya cetak risograph dengan tinta merah dan pink TEI.
+**Merek TEI**, dengan sumber economic.co.id dan feed Instagram @theeconomicinfluence: putih gading, merah dan pink TEI, dan judul Geist yang rapat. Layar permainan memakainya dengan berani: satu bidang warna per fase, kartu putih bergaris tinta tebal dan bersudut bulat, tombol yang berdiri di atas tepi tinta. Dari sampul feed kita ambil rumus judulnya: klaim ditulis tebal merah, lalu penjelasannya langsung menyusul dalam warna hitam. Koran satir *Harian TEI* tetap ada sebagai cerita di dalam permainan, ditata seperti sampul postingan TEI. Ilustrasi tetap bergaya cetak risograph dengan tinta merah dan pink TEI.
 
 Dilarang: gradien dekoratif, glassmorphism, emoji sebagai ikon (kecuali reaksi langsung pemain, yang merupakan suara mereka sendiri), ikon generik sebagai visual utama, dan gambar stok (GDD), kecuali foto halaman depan Harian TEI (lihat Keputusan 18 Oktober 2026 di bagian Ilustrasi). Target audio rilis tetap foley rekaman asli. Suara sintesis hanya dipakai sementara untuk playtest; lihat bagian audio.
 
@@ -17,9 +17,10 @@ Dilarang: gradien dekoratif, glassmorphism, emoji sebagai ikon (kecuali reaksi l
 Sistem desainnya memakai **Tailwind CSS v4** dan **Radix UI**:
 
 - `web/src/styles/tokens.css` adalah tema Tailwind (`@theme`) dan satu-satunya tempat nilai mentah. Tema bawaan Tailwind tidak dimuat (`styles/index.css` hanya mengimpor preflight dan mesin utilitas), jadi temanya tertutup: `p-7` atau `text-blue-500` tidak menghasilkan apa pun. Hanya nilai TEI yang ada. Nilainya diambil dari stylesheet economic.co.id, lalu disesuaikan untuk proyektor kelas: tidak ada teks di bawah 12 px, dan ukuran display mengikuti lebar layar.
-- `web/src/styles/base.css` mengatur elemen dasar (judul, tautan, fokus), dan `web/src/styles/components.css` memuat bagian-bagian TEI (tombol, kartu, topbar, koran, papan), masing-masing didefinisikan sekali dan hanya memakai `var(--…)`.
+- `web/src/styles/base.css` mengatur elemen dasar (judul, tautan, fokus), dan `components.css` di folder yang sama memuat bagian yang dipakai bersama (tombol, kartu, meter, tiket, stempel, papan). Gaya per layar ada di `phone-year.css` (fase tahun di HP), `phone-other.css` (rangka HP dan layar lain), dan `projector.css` (layar utama, konsol, debrief, koran cetak). Semuanya hanya memakai `var(--…)`.
 - Komponen React mengatur tata letak dan jarak antar-bagian dengan utilitas Tailwind (`flex flex-col gap-4`, `text-muted`, `lg:grid-cols-2`).
-- Bagian interaktif memakai Radix: `Dialog` untuk konsol fasilitator (fokus terkunci, Escape menutup), `Tabs` untuk tab bawah HP, `ToggleGroup` untuk tempo, `Switch` dan `Slider` untuk suara.
+- **Warna fase:** `data-phase` di akar layar (nilainya dari `phaseOf` di `web/src/text.ts`) memilih latar dan warna teksnya. Di atas merah, pink tua, dan hitam, teks hanya berwarna tinta atau krem; permukaan putih mengembalikan warna teks biasa.
+- Bagian interaktif memakai Radix: `Dialog` untuk konsol fasilitator dan lembar "Kartu tim" di HP (fokus terkunci, Escape menutup), `ToggleGroup` untuk tempo, `Switch` dan `Slider` untuk suara.
 
 Lapisan token: primitif (palet mentah, hanya di `:root`), lalu token semantik di `@theme`, lalu token komponen. Tes `web/test/tokens.test.ts` gagal kalau ada ukuran huruf, bobot, jarak huruf, tinggi baris, warna, atau jarak (padding, margin, gap, inset) mentah di luar file token, atau ada nilai sembarang Tailwind seperti `p-[13px]` di komponen.
 
@@ -36,19 +37,17 @@ Lapisan token: primitif (palet mentah, hanya di `:root`), lalu token semantik di
 | `--color-inverse` | `#191918` | Panel gelap (agenda rahasia) |
 | `--color-ink` / `--color-copy` / `--color-muted` | `#171717` / `#4d4c47` / `#5c5b56` | Judul, paragraf di bawah judul, teks pendamping |
 | `--color-brand` | `#c30700` | Merah TEI: logo, tombol utama, judul koran, krisis, cincin fokus keyboard |
-| `--color-brand-strong` | `#8d1b16` | Label kapital, hover tombol |
-| `--color-brand-soft` | `#f5a99d` | Aksen di atas latar gelap, busur di sudut kartu krisis |
+| `--color-brand-strong` | `#8d1b16` | Teks merah di atas pink, hover tombol |
+| `--color-brand-soft` | `#f5a99d` | Latar fase Rapat tim, latar gambar di kartu, aksen di atas latar gelap |
 | `--color-highlight` | `#fde4df` | Pertanyaan tim, kartu pemandu |
 | `--color-success` / `--color-warning` / `--color-danger` | hijau, cokelat, merah TEI | Naik-turun angka, zona bahaya |
 
 Komponen pokok:
 
 - **Logo** (`TeiLogo` di `web/src/shared.tsx`): kotak merah bertuliskan TEI, ditambah nama "The / Economic / Influence" dalam tiga baris. Ini rekonstruksi dari logo economic.co.id dengan huruf Geist. Kalau file SVG resmi tersedia, simpan di `web/public/brand/` dan ganti isi komponennya. Favicon ada di `web/public/favicon.svg`.
-- **Kartu:** putih, garis 1 px, dan garis merah pendek di pojok kiri atas. Tidak ada bayangan.
-- **Label:** huruf kapital kecil berjarak lebar, warna merah tua, hanya untuk label yang membawa informasi (kategori krisis, nama kotak). Tidak ada label hiasan di atas judul.
-- **Kotak penjelas** (aturan tahun ini, pertanyaan tim, kartu pemandu): garis atas 2 px, bukan garis tebal di sisi kiri.
-- **Aksen serif:** satu kata miring Gelasio (Georgia) berwarna merah (`.accent-serif`), seperti "follow." di situs. Pakai hemat, paling banyak satu per layar.
-- **Garis coret tangan** (`.swoosh`): garis bawah merah untuk satu kata penting, seperti di sampul feed.
+- **Kartu:** putih hangat, garis tinta 3 px, sudut bulat, tanpa bayangan lembut. Konsol dan halaman cetak tetap memakai garis tipis.
+- **Label:** huruf biasa yang tebal, hanya untuk label yang membawa informasi. Huruf kapital berjarak lebar hanya ada di koran cetak dan papan nama kota.
+- **Kotak penjelas** (aturan tahun ini, pertanyaan tim, kartu pemandu): bidang pink atau abu-abu bersudut bulat, tanpa garis.
 
 ### Huruf
 
@@ -58,7 +57,6 @@ Semua font di-host sendiri lewat npm, sehingga tidak ada permintaan ke layanan l
 | --- | --- | --- |
 | `--font-sans` | Geist (variable) | Judul, teks isi, dan UI |
 | `--font-serif` | Gelasio (variable), dengan cadangan Georgia | Nama koran, kutipan warga, satu kata aksen miring. Serif editorial situs TEI adalah Georgia; Gelasio digambar dengan ukuran yang sama dan di-host sendiri, karena HP Android tidak punya Georgia. |
-| `--font-mono` | Geist Mono (variable) | Angka: timer, papan, skor, kode ruangan |
 
 Skala hurufnya tertutup. Ukuran baru harus masuk ke token lebih dulu, dengan nama yang menjelaskan kegunaannya.
 
@@ -73,17 +71,17 @@ Skala hurufnya tertutup. Ukuran baru harus masuk ke token lebih dulu, dengan nam
 | `--text-2xl` | 56 px | Skor akhir di HP |
 | `--text-display-sm` | 20–28 px | Narasi, pertanyaan diskusi, petunjuk layar |
 | `--text-display-md` | 28–44 px | Judul layar dan judul bagian |
-| `--text-display-lg` | 36–68 px | Judul krisis, headline koran, pertanyaan besar |
-| `--text-display-xl` | 48–112 px | Kode ruangan, nama koran di Edisi Khusus |
+| `--text-display-lg` | 36–72 px | Judul krisis, headline koran, pertanyaan besar |
+| `--text-display-xl` | 44–112 px | Kode ruangan, nama koran di Edisi Khusus |
 
 Ukuran display mengikuti lebar layar (`clamp`), supaya tetap terbaca dari bangku belakang. Pilihan lainnya juga sedikit:
 
-- **Bobot:** `--font-weight-regular` 400, `--font-weight-semibold` 650, `--font-weight-bold` 700, `--font-weight-black` 760 (judul), sama dengan situs TEI.
-- **Jarak huruf:** `--tracking-display` −0,045 em (judul, seperti situs TEI), `--tracking-tight` −0,02 em, `--tracking-caps` 0,12 em (huruf kapital kecil), `--tracking-code` 0,3 em (isian kode ruangan).
-- **Tinggi baris:** `--leading-display` 1,04, `--leading-snug` 1,25, `--leading-body` 1,6.
-- **Sudut dan sentuhan:** kartu dan koran bersudut tegas; tombol, isian, dan pilihan memakai sudut 2 px (`--radius-control`). Target sentuh minimal 44 px (`--spacing-tap`), tombol 48 px (`--spacing-control`).
+- **Bobot:** `--font-weight-regular` 400, `--font-weight-semibold` 650, `--font-weight-bold` 700, `--font-weight-black` 900 (judul, jam).
+- **Jarak huruf:** `--tracking-display` −0,03 em (judul), `--tracking-tight` −0,02 em, `--tracking-caps` 0,12 em (huruf kapital kecil), `--tracking-code` 0,3 em (isian kode ruangan).
+- **Tinggi baris:** `--leading-display` 1, `--leading-snug` 1,25, `--leading-body` 1,6.
+- **Sudut dan sentuhan:** kartu 22 px di HP (`--radius-card`) dan 30 px di proyektor (`--radius-card-lg`), tombol dan pilihan 16 px (`--radius-control`); koran cetak tetap bersudut tegas. Target sentuh minimal 44 px (`--spacing-tap`), tombol HP 62 px (`--spacing-button`), tombol lain 48 px (`--spacing-control`).
 
-Hanya subset latin yang diunduh browser. Muatan awal HP (JS dan CSS dalam gzip, ditambah font latin) sekitar 225 KB (Motion menambah sekitar 29 KB), di dalam anggaran 300 KB. `npm run budget` menghitungnya setelah build, dan CI gagal bila melebihi anggaran.
+Hanya subset latin yang diunduh browser. Muatan awal HP (JS dan CSS dalam gzip, ditambah font latin) sekitar 240 KB (Motion menambah sekitar 29 KB), di dalam anggaran 300 KB. `npm run budget` menghitungnya setelah build, dan CI gagal bila melebihi anggaran.
 
 ### Warna peran
 
@@ -101,16 +99,16 @@ Sumber warna ada di `engine/src/content/roles.ts` (`ROLE_COLOR`, `ROLE_INK`). Ki
 
 ### Gerak
 
-Setiap gerak punya makna (GDD, "Gerak"). Semuanya CSS murni, tanpa library animasi.
+Setiap gerak punya makna (GDD, "Gerak"). Kartu yang meluncur, angka yang berjalan, dan pengungkapan memakai Motion (`web/src/motion.tsx`); cap dan tombol memakai CSS.
 
 | Momen | Gerak | Versi kurangi gerak |
 | --- | --- | --- |
 | Kartu krisis dibuka | Kertas meluncur ke meja | Pudar 160 ms |
 | Tim mengesahkan | Cap SAH menghantam, tinta menyebar, kartu tim sedikit tertekan | Pudar |
 | Hasil | Kartu dibalik, penyebab meresap seperti tinta | Pudar |
-| Kesepakatan dilanggar | Kartu kesepakatan tersentak sekali | Pudar |
+| Kesepakatan dilanggar | Tiket kesepakatan robek di tengah | Pudar |
 | Negara kolaps | Spanduk merah mendarat | Pudar |
-| Halaman depan | Koran meluncur dan sedikit berputar | Pudar |
+| Koran | Kartu Harian TEI meluncur masuk, lalu komentar warga | Pudar |
 
 Versi kurangi gerak dipakai jika perangkat meminta `prefers-reduced-motion`, atau jika fasilitator mencentang "Kurangi gerak" di konsol (khusus layar utama, sesuai GDD). Isian tombol tahan-SAH tetap berjalan, karena itu umpan balik, bukan hiasan.
 
@@ -130,7 +128,7 @@ HP senyap dan hanya bergetar (`web/src/haptics.ts`). Setiap getaran punya padana
 | Pola | Kapan |
 | --- | --- |
 | 60 ms | Setiap ganti fase |
-| 80 ms | Rapat Tim dimulai: giliran tim memilih |
+| 80 ms | Rapat tim dimulai: giliran tim memilih |
 | 60-40-60 | Jubir: Negosiasi, Pengesahan, dan tebak agenda dimulai |
 | 100-50-100 | Tim menerima tawaran kesepakatan (semua anggota) |
 | 120 ms | Keputusan tim disahkan (anggota selain Jubir; Jubir sudah merasakannya saat menahan tombol) |
@@ -149,16 +147,16 @@ Sumbernya ada di `web/art/`:
 **Keputusan (18 Oktober 2026):** larangan gambar stok di GDD dicabut khusus untuk foto halaman depan Harian TEI. Setiap kartu krisis punya satu foto Unsplash (Lisensi Unsplash: boleh dipakai gratis, termasuk diubah, tanpa izin). Foto tanpa wajah yang bisa dikenali, karena korannya satir. Unsplash+ tidak dipakai. Nama fotografer tetap dicantumkan di bawah foto, meskipun lisensinya tidak mewajibkan.
 
 - `photos.json`: sumber, fotografer, teks alternatif, dan titik potong setiap foto.
-- `photos.ts` (`npm run art:photos`): mengunduh sekali, memotong 3:2 ukuran 960 × 640, lalu mencetaknya dalam dua tinta (hitam riso di atas kertas putih) supaya menyatu dengan ilustrasi. Hasilnya `web/public/art/foto/<kartu>.webp`, masing-masing di bawah 80 KB, dan hanya dimuat layar utama. Daftar lengkap ada di `docs/credits.md`.
+- `photos.ts` (`npm run art:photos`): mengunduh sekali, memotong 3:2 ukuran 960 × 640, lalu mencetaknya dalam dua tinta (hitam riso di atas kertas putih) supaya menyatu dengan ilustrasi. Hasilnya `web/public/art/foto/<kartu>.webp`, masing-masing di bawah 80 KB, dan dimuat saat korannya terbit. Daftar lengkap ada di `docs/credits.md`.
 
 Setelah mengubah sumber, jalankan `npm run art:build`. Tes menolak file yang tertinggal dari sumbernya, file yang lebih dari 12 KB, file tanpa judul aksesibel, dan warna di luar empat warna palet.
 
 | Aset | Jumlah | Dipakai di |
 | --- | --- | --- |
-| Karikatur: Menteri berdasi, Gubernur Bank Sentral dengan kalkulator, Bos Pabrik berhelm proyek, Ketua Serikat dengan toa, Ibu warga dengan tas belanja | 5 × 4 (tenang, senang, panik, marah) | Kolom tim di lobi, HP saat briefing, kartu status tim di layar utama, tabel skor akhir |
+| Karikatur: Menteri berdasi, Gubernur Bank Sentral dengan kalkulator, Bos Pabrik berhelm proyek, Ketua Serikat dengan toa, Ibu warga dengan tas belanja | 5 × 4 (tenang, senang, panik, marah) | Kartu tim di layar utama, hampir setiap layar HP, skor akhir |
 | Ilustrasi kartu krisis | 13 | Kartu krisis di layar utama dan di HP |
-| Foto halaman depan (Unsplash, dua tinta) | 13 | Halaman depan Harian TEI di layar utama dan Edisi Khusus; ilustrasi krisis menjadi cadangan bila foto tidak ada |
-| Diorama kota | 6 distrik × 3 keadaan | Layar utama saat briefing, Rapat Tim, Lobi, dan Pengesahan (`web/src/Diorama.tsx`) |
+| Foto halaman depan (Unsplash, dua tinta) | 13 | Kartu Harian TEI di layar utama dan HP, serta Edisi Khusus; ilustrasi krisis menjadi cadangan bila foto tidak ada |
+| Diorama kota | 6 distrik × 3 keadaan | Layar utama saat briefing (`web/src/Diorama.tsx`) |
 
 **Gender dan identitas:** pemerannya tiga perempuan (Gubernur Bank Sentral, Ketua Serikat, Ibu warga) dan dua laki-laki (Menteri, Bos Pabrik). Tidak ada penanda suku atau agama. Wajah memakai warna kertas.
 
@@ -247,20 +245,20 @@ Tabel ini sama dengan `web/src/audio/cues.ts`, yang menjadi sumber kebenarannya.
 | Cue | Kapan | Rekaman | Padanan visual | Gain | Varian |
 | --- | --- | --- | --- | --- | --- |
 | `gabung` | Pemain baru masuk ruangan | Paku payung ditekan ke papan gabus | Nama muncul di kolom tim | 0.5 | 3 |
-| `briefing` | Briefing peran dimulai | Amplop cokelat dirobek, kertas ditarik keluar | Layar briefing dan hitung mundur | 0.8 | 1 |
+| `briefing` | Briefing peran dimulai | Amplop cokelat dirobek, kertas ditarik keluar | Layar briefing | 0.8 | 1 |
 | `fase.krisis` | Kartu krisis dibuka | Mesin ketik cepat lalu bel ruang redaksi | Kartu krisis meluncur masuk | 0.9 | 1 |
-| `fase.rapat` | Rapat Tim dimulai | Kursi digeser, gumam ruang rapat | Pertanyaan tim tampil besar | 0.6 | 1 |
+| `fase.rapat` | Rapat tim dimulai | Kursi digeser, gumam ruang rapat | Pertanyaan tim tampil besar | 0.6 | 1 |
 | `fase.lobi` | Negosiasi dimulai | Bel pasar dan obrolan kerumunan naik | Meja Kesepakatan | 0.7 | 1 |
 | `fase.pengesahan` | Pengesahan dimulai | Ketukan palu sidang dua kali | Kartu status tim menunggu SAH | 0.8 | 1 |
 | `fase.pengungkapan` | Pengungkapan dimulai | Gulungan kendang pendek | Kartu keputusan tertutup | 0.8 | 1 |
-| `fase.koran` | Halaman depan terbit | Mesin cetak berputar lalu koran dilempar ke meja | Koran meluncur masuk | 0.9 | 1 |
+| `fase.koran` | Halaman depan terbit | Mesin cetak berputar lalu koran dilempar ke meja | Kartu Harian TEI masuk | 0.9 | 1 |
 | `sah` | Satu tim mengesahkan keputusan | Stempel karet menghantam kertas | Cap SAH merah di kartu tim | 0.9 | 3 |
-| `pakta.sepakat` | Kesepakatan disetujui saat Negosiasi | Pulpen menandatangani, kertas dilipat | Kesepakatan muncul di Meja Kesepakatan | 0.7 | 3 |
+| `pakta.sepakat` | Kesepakatan disetujui saat Negosiasi | Pulpen menandatangani, kertas dilipat | Tiket muncul di Meja kesepakatan | 0.7 | 3 |
 | `kartu.buka` | Keputusan satu tim dibuka | Kartu dibalik di atas meja | Kartu tim terbuka | 0.7 | 3 |
 | `sebab.baik` | Perubahan indikator yang membaik | Koin jatuh ke kaleng | Angka hijau dan papan bergerak | 0.6 | 3 |
 | `sebab.buruk` | Perubahan indikator yang memburuk | Map tebal dijatuhkan ke meja | Angka merah dan papan bergerak | 0.6 | 3 |
-| `pakta.tepat` | Kesepakatan ditepati | Jabat tangan dan tepukan pundak | Kesepakatan hijau "Ditepati +1" | 0.6 | 1 |
-| `pakta.robek` | Kesepakatan dilanggar | Kertas dirobek dua | Kesepakatan bergaris merah dan bergetar | 0.8 | 1 |
+| `pakta.tepat` | Kesepakatan ditepati | Jabat tangan dan tepukan pundak | Tiket bertanda "Ditepati +1" | 0.6 | 1 |
+| `pakta.robek` | Kesepakatan dilanggar | Kertas dirobek dua | Tiket kesepakatan robek | 0.8 | 1 |
 | `bahaya` | Indikator masuk zona bahaya | Peluit demo dari kejauhan | Label Bahaya dan arsir merah di papan | 0.7 | 1 |
 | `kolaps` | Negara kolaps | Kerumunan meledak, peluit panjang, toa | Spanduk merah "Negara kolaps" | 1 | 1 |
 | `waktu.hampir` | 10 detik terakhir fase berwaktu; berhenti saat jeda, dilanjutkan sesuai sisa waktu | Jam meja berdetak 10 detik | Timer berubah merah | 0.5 | 1 |

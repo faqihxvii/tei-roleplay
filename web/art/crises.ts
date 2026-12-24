@@ -55,6 +55,16 @@ function beras(): Drawing {
   return merge(stage(), sack, tie, name, grains, string, tag, up(440, 150, 0.9), up(300, 70, 0.6), plate);
 }
 
+// Two big chillies side by side (the ink plate prints on top, so they must not overlap), the price climbing.
+function cabai(): Drawing {
+  const body = 'M34 30C52 24 70 34 78 56C86 78 104 96 134 104C100 116 62 102 46 74C38 60 30 46 34 30Z';
+  const chilli = (at: string): Drawing => ({
+    color: [fill(body, RED, { transform: at })],
+    ink: [line(body, 3.5, { transform: at }), line('M26 34C32 22 46 22 54 28M36 25C34 14 26 10 18 12', 5, { transform: at })],
+  });
+  return merge(stage(), chilli('translate(40 72) scale(1.75)'), chilli('translate(170 12) scale(1.75)'), up(410, 60, 1.1), up(350, 40, 0.7));
+}
+
 function pupuk(): Drawing {
   const legs = { color: [], ink: [line('M196 262 L184 296 L168 298 M244 262 L258 294 L276 290', 7)] };
   const sack = shape('M150 270 L146 150 Q150 128 176 134 L252 134 Q278 128 282 150 L278 270 Z', PAPER);
@@ -240,8 +250,8 @@ export const CRISIS_ART: Record<string, { title: string; draw: () => Drawing }> 
   c_resesi: { title: 'Kapal kargo dengan peti kemas kosong', draw: resesi },
   c_latihan: { title: 'Grup keluarga penuh pesan harga naik', draw: latihan },
   // Paket Okt 2026: monthly packs reuse the cartoon of the nearest classic crisis with their own title,
-  // so a new pack needs no new drawing (docs/paket-krisis.md).
-  c_cabai: { title: 'Karung bahan pangan dengan label harga yang terbang', draw: beras },
+  // so a new pack needs no new drawing (docs/paket-krisis.md). Only the chillies have their own.
+  c_cabai: { title: 'Dua cabai merah besar dengan harga yang naik', draw: cabai },
   c_makansiang: { title: 'Jatah makan siang sekolah dengan label harga yang terbang', draw: beras },
   c_antrebbm: { title: 'Grafik harga bahan bakar menjebol langit-langit', draw: minyak },
   c_pinjolguru: { title: 'Ponsel menawarkan pinjaman cair dengan kail', draw: pinjol },

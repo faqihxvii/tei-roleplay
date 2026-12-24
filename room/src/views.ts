@@ -2,10 +2,10 @@ import { agendasForRole, getAgenda } from '../../engine/src/content/agendas';
 import { getCrisis } from '../../engine/src/content/crises';
 import { getCard } from '../../engine/src/content/policies';
 import { ROLE_LABEL } from '../../engine/src/content/roles';
-import { canBelanja, canMogok, canPlay, INITIAL_STATS, isLeverFrozen, isPemula } from '../../engine/src/game';
+import { applyDeltas, canBelanja, canMogok, canPlay, INITIAL_STATS, isLeverFrozen, isPemula } from '../../engine/src/game';
 import { PACT_TERMS, pactTermText, SUGGESTED_DEALS, termsForRole, type PactTermId } from '../../engine/src/pacts';
 import { getEnding, indexNegara, type Ending } from '../../engine/src/scoring';
-import { INDICATORS, ROLES, type Collapse, type Decision, type Effects, type GameMode, type GameState, type Indicator, type Lever, type Role, type Stat, type Stats } from '../../engine/src/types';
+import { INDICATORS, ROLES, type Collapse, type Decision, type Delta, type Effects, type GameMode, type GameState, type Indicator, type Lever, type Role, type Stat, type Stats } from '../../engine/src/types';
 import { debriefView, history, type DebriefView, type YearHistory } from './debrief';
 import type { FrontPage } from './koran';
 import { causeRole, describeDecision, groupDeltas, isIndicator, OWN_RESOURCE, STAT_NAME, type CauseGroup } from './labels';
@@ -39,6 +39,9 @@ export interface PactView {
   id: string;
   from: Role;
   to: Role;
+  /** Term ids beside the texts, so a phone can check its own draft against PACT_TERMS[id].holds. */
+  fromTerm: PactTermId;
+  toTerm: PactTermId;
   fromText: string;
   toText: string;
   status: PactRecord['status'];
@@ -292,6 +295,8 @@ function pactView(room: Room, pact: PactRecord): PactView {
     id: pact.id,
     from: pact.from,
     to: pact.to,
+    fromTerm: pact.fromTerm,
+    toTerm: pact.toTerm,
     fromText: pactTermText(pact.fromTerm, crisisOfYear(room, pact.year)),
     toText: pactTermText(pact.toTerm, crisisOfYear(room, pact.year)),
     status: pact.status,
@@ -309,7 +314,7 @@ function revealView(room: Room): RevealView | null {
   const impact = (role: Role) => log.deltas.filter(d => isIndicator(d.stat) && causeRole(d.cause) === role).reduce((sum, d) => sum + Math.abs(d.amount), 0);
   const teams = ROLES.map(role => ({
     role,
-    lines: describeDecision(log.decisions[role], log.bungaAfter),
+    lines: describeDecision(log.decisions[role], log.bungaAfter, isPemula(game)),
     cancelled: !!log.decisions[role].cardId && log.cancelled.includes(log.decisions[role].cardId!),
     source: record.lockSource[role],
     impact: impact(role),
@@ -321,15 +326,15 @@ function revealView(room: Room): RevealView | null {
     events: log.events,
     collapses: game.log.at(-1) === log ? game.collapses : [],
     // The board as teams decided: last year's end plus this year's crisis.
-    statsBefore: afterCrisis(previous?.statsAfter ?? INITIAL_STATS, log.openingDeltas, previous?.bungaAfter ?? 3),
+    statsBefore: publicStats(afterCrisis(previous?.statsAfter ?? INITIAL_STATS, log.openingDeltas), previous?.bungaAfter ?? 3),
     statsAfter: publicStats(log.statsAfter, log.bungaAfter),
     pacts: s.pacts.filter(p => p.year === log.year && p.status === 'disepakati').map(p => pactView(room, p)),
   };
 }
 
-function afterCrisis(stats: Stats, opening: { stat: Stat; amount: number }[], bunga: number): PublicStats {
-  const out = publicStats(stats, bunga);
-  for (const d of opening) if (isIndicator(d.stat)) out[d.stat] = Math.max(0, Math.min(10, out[d.stat] + d.amount));
+function afterCrisis(stats: Stats, opening: Delta[]): Stats {
+  const out = { ...stats };
+  applyDeltas(out, opening);
   return out;
 }
 
@@ -519,8 +524,10 @@ export function playerView(room: Room, playerId: string, cache: ViewCache = newV
       const last = game.log.at(-1);
       const resolvedView = s.step === 'pengungkapan' || s.step === 'koran' || s.phase === 'tebak' || s.phase === 'selesai';
       const value = resolvedView && last ? last.statsAfter[resourceStat] : game.stats[resourceStat];
-      const before = game.log.at(-2)?.statsAfter[resourceStat] ?? INITIAL_STATS[resourceStat];
-      resource = { stat: resourceStat, label: STAT_NAME[resourceStat], value, change: resolvedView && s.phase === 'tahun' && last ? last.statsAfter[resourceStat] - before : null };
+      // Counted like the board in the reveal: from what the crisis left, which is what the phone showed until now.
+      const change = resolvedView && s.phase === 'tahun' && last
+        ? last.statsAfter[resourceStat] - afterCrisis(game.log.at(-2)?.statsAfter ?? INITIAL_STATS, last.openingDeltas)[resourceStat] : null;
+      resource = { stat: resourceStat, label: STAT_NAME[resourceStat], value, change };
     }
     team = {
       role,

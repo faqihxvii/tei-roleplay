@@ -2,7 +2,7 @@ import { getAgenda } from '../../engine/src/content/agendas';
 import { getCrisis } from '../../engine/src/content/crises';
 import { getCard } from '../../engine/src/content/policies';
 import { ROLE_LABEL } from '../../engine/src/content/roles';
-import { INITIAL_STATS } from '../../engine/src/game';
+import { INITIAL_STATS, isPemula } from '../../engine/src/game';
 import { pactTermText } from '../../engine/src/pacts';
 import { INDICATORS, ROLES, type Delta, type GameState, type Indicator, type Role, type Stats, type YearLog } from '../../engine/src/types';
 import { REAL_WORLD, type RealWorldNote } from './content/realWorld';
@@ -336,7 +336,7 @@ export function history(s: RoomSnapshot): YearHistory[] {
       stats: { ...publicOf(log.statsAfter), bunga: log.bungaAfter },
       decisions: ROLES.map(role => ({
         role,
-        lines: describeDecision(log.decisions[role], log.bungaAfter),
+        lines: describeDecision(log.decisions[role], log.bungaAfter, isPemula(game)),
         cancelled: !!log.decisions[role].cardId && log.cancelled.includes(log.decisions[role].cardId!),
       })),
       events: log.events,

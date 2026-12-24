@@ -5,15 +5,22 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 // The design system stays closed. web/src/styles/tokens.css (a Tailwind theme) is the only place raw
-// type, colour and spacing values live; base.css and components.css use them through var(), and the
+// type, colour and spacing values live; the other stylesheets use them through var(), and the
 // components use them through Tailwind utilities, never arbitrary values like `p-[13px]`.
 
 const SRC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'src');
 const read = (...p: string[]) => readFileSync(path.join(SRC, ...p), 'utf8');
 const tokens = read('styles', 'tokens.css');
-const sheets = { 'base.css': read('styles', 'base.css'), 'components.css': read('styles', 'components.css') };
-const styles = Object.values(sheets).join('\n');
-const components = readdirSync(SRC).filter(f => f.endsWith('.tsx')).map(f => [f, read(f)] as const);
+// Every stylesheet but the tokens themselves, and every component in every folder, so a new file is covered.
+const sheets = readdirSync(path.join(SRC, 'styles')).filter(f => f.endsWith('.css') && f !== 'tokens.css');
+const styles = sheets.map(f => read('styles', f)).join('\n');
+const components = readdirSync(SRC, { recursive: true, encoding: 'utf8' }).filter(f => f.endsWith('.tsx')).map(f => [f, read(f)] as const);
+
+test('the rules cover every stylesheet and every component folder', () => {
+  const imported = [...read('styles', 'index.css').matchAll(/@import '\.\/([a-z-]+\.css)'/g)].map(m => m[1]!);
+  assert.deepEqual([...sheets, 'tokens.css'].filter(f => f !== 'index.css').sort(), imported.sort());
+  assert.ok(components.some(([f]) => f.includes(path.join('phone', 'year'))), 'subfolders are read');
+});
 
 /** Declarations as [selector, property, value], skipping comments and unwrapping @layer/@media. */
 function declarations(css: string): [string, string, string][] {
@@ -75,14 +82,14 @@ test('the scale stays small', () => {
   const count = (prefix: string) => [...tokens.matchAll(new RegExp(`^\\s*--${prefix}-[a-z0-9-]+:`, 'gm'))].filter(m => !m[0].includes('--line-height')).length;
   assert.ok(count('text') <= 11, 'type sizes');
   assert.equal(count('font-weight'), 4, 'weights');
-  assert.equal(count('font') - count('font-weight'), 3, 'families');
+  assert.equal(count('font') - count('font-weight'), 2, 'families');
   assert.ok(count('spacing') <= 20, 'spacing steps');
 });
 
 test('every token the stylesheets use is defined', () => {
   const defined = new Set([...tokens.matchAll(/(--[a-z0-9_-]+):/g)].map(m => m[1]));
   // Set per element from the engine's role palette or by components at runtime.
-  for (const runtime of ['--role', '--role-ink', '--role-pattern', '--hold-ms']) defined.add(runtime);
+  for (const runtime of ['--role', '--role-ink', '--role-pattern', '--hold-ms', '--level']) defined.add(runtime);
   const used = new Set([...styles.matchAll(/var\((--[a-z0-9_-]+)/g)].map(m => m[1]!));
   assert.deepEqual([...used].filter(u => !defined.has(u)), []);
 });
@@ -120,16 +127,27 @@ test('every text colour meets 4.5:1 on the surfaces it is used on', () => {
     ['color-on-inverse-muted', ['color-inverse']],
     ['color-brand-soft', ['color-inverse']],
     ['color-on-highlight', ['color-highlight']],
+    // Phase fields: ink or cream only, except the pink ones around the year, which carry quiet text too.
+    ['color-ink', ['color-phase-rapat', 'color-phase-lobi', 'color-phase-pengesahan', 'color-highlight', 'color-brand-soft']],
+    ['color-on-inverse', ['color-phase-krisis', 'color-phase-hasil', 'color-brand-deep', 'green-700', 'tei-red-800', 'amber-800']],
+    ['color-copy', ['color-phase-lobi', 'color-phase-pengesahan']],
+    ['color-muted', ['color-phase-lobi', 'color-phase-pengesahan']],
+    ['color-brand', ['color-phase-pengesahan']],
+    ['color-brand-strong', ['color-phase-pengesahan']],
+    ['color-success', ['color-phase-pengesahan']],
+    ['color-warning', ['color-phase-pengesahan']],
+    // Meters: the change above a column.
+    ['color-danger', ['color-surface', 'color-sunken']],
   ];
   const failing = pairs.flatMap(([fg, bgs]) => bgs.filter(bg => ratio(fg, bg) < 4.5).map(bg => `${fg} on ${bg}: ${ratio(fg, bg).toFixed(2)}`));
   assert.deepEqual(failing, []);
 });
 
 test('controls are outlined at 3:1 or more, so their edges show', () => {
-  // Inputs, segments and buttons draw --border-strong (ink); hairlines are only for decoration.
-  assert.match(tokens, /--border-strong: 1px solid var\(--color-ink\)/);
+  // Inputs, answers and buttons draw --border-strong (ink); hairlines are only for decoration.
+  assert.match(tokens, /--border-strong: 3px solid var\(--color-ink\)/);
   for (const bg of ['color-bg', 'color-surface']) assert.ok(ratio('color-ink', bg) >= 3);
-  for (const selector of ['.field input', '.seg {', '.btn {']) {
+  for (const selector of ['.field input', '.seg {', '.tile {', '.btn {']) {
     const rule = styles.slice(styles.indexOf(selector)).split('}')[0]!;
     assert.ok(!/border: var\(--border-hairline\)/.test(rule), `${selector} uses a hairline border`);
   }

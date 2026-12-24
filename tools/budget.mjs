@@ -19,7 +19,7 @@ const visit = file => {
 };
 entries.forEach(visit);
 
-const fonts = readdirSync(`${dir}/assets`).filter(f => /^(geist|geist-mono|gelasio)-latin-wght-normal-.*\.woff2$/.test(f)).map(f => `assets/${f}`);
+const fonts = readdirSync(`${dir}/assets`).filter(f => /^(geist|gelasio)-latin-wght-normal-.*\.woff2$/.test(f)).map(f => `assets/${f}`);
 const rows = [...seen, ...fonts].map(file => {
   const raw = readFileSync(`${dir}/${file}`);
   return { file, kb: (file.endsWith('.woff2') ? raw.length : gzipSync(raw).length) / 1024 };

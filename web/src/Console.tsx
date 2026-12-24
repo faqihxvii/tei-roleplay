@@ -8,7 +8,7 @@ import type { HostView } from '../../room/src/views';
 import { ExportPanel } from './Debrief';
 import { avSettings, useAudioStatus, useAvSettings } from './audio/settings';
 import { DecisionForm } from './DecisionForm';
-import { SurveyResults } from './Survey';
+import { SurveyResults } from './SurveyResults';
 import { RoleName } from './shared';
 
 // Facilitator console: an overlay on the host laptop, toggled with K (GDD, "UX/UI"). Full control of
@@ -112,7 +112,7 @@ export function Console({ view, send, open, onOpenChange }: { view: HostView; se
                 <ToggleGroup.Item className="step-pill" value="santai">Santai (+50%)</ToggleGroup.Item>
               </ToggleGroup.Root>
             </div>
-            <p className="text-xs text-muted">Hanya Rapat Tim, Negosiasi dan Pengesahan yang berwaktu. Tempo baru berlaku mulai fase berikutnya.</p>
+            <p className="text-xs text-muted">Hanya Rapat tim, Negosiasi dan Pengesahan yang berwaktu. Tempo baru berlaku mulai fase berikutnya.</p>
           </section>
 
           {view.console && Object.keys(view.console.decisions).length > 0 && (
@@ -177,7 +177,7 @@ function HostDecision({ role, view, send, onDone }: { role: Role; view: HostView
   const ctx = view.console!.decisions[role]!;
   const [draft, setDraft] = useState<Decision>(ctx.majority);
   return (
-    <div className="card strong">
+    <div className="card">
       <h3>Keputusan {ROLE_LABEL[role]}</h3>
       <DecisionForm ctx={ctx} value={draft} onChange={setDraft} />
       <button className="btn primary" onClick={() => { send({ t: 'hostDecide', role, decision: draft }); onDone(); }}>Sahkan untuk {ROLE_LABEL[role]}</button>
@@ -190,7 +190,7 @@ function HostFinal({ role, view, send }: { role: Role; view: HostView; send: Sen
   const [oknum, setOknum] = useState<Role | null>(null);
   const options = view.console!.agendaOptions;
   return (
-    <form className="card strong" onSubmit={e => { e.preventDefault(); send({ t: 'hostFinal', role, vote: { agendas, oknum } }); }}>
+    <form className="card" onSubmit={e => { e.preventDefault(); send({ t: 'hostFinal', role, vote: { agendas, oknum } }); }}>
       <h3>Tebakan {ROLE_LABEL[role]}</h3>
       {ROLES.filter(r => r !== role).map(target => (
         <label key={target} className="field">

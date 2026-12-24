@@ -5,11 +5,12 @@ import type { DebriefSection } from '../../room/src/debrief';
 import type { ClientMessage } from '../../room/src/protocol';
 import type { HostView } from '../../room/src/views';
 import { exportDecisions, exportPacts, exportQuiz, exportReport, exportSurvey, exportTimeline } from './exports';
-import { QuizSection } from './Quiz';
-import { ClosingSection } from './Survey';
-import { ResultsBody, TimelineTable, TopBar } from './MainScreens';
-import { RoleName, roleProps } from './shared';
-import { INDICATOR_LABEL, INDICATOR_ORDER, signed } from './text';
+import { QuizSection } from './QuizResults';
+import { ClosingSection } from './SurveyResults';
+import { CrisisPhoto } from './art';
+import { ResultsBody, TeamTile, TimelineTable, TopBar } from './MainScreens';
+import { RoleMark, RoleName } from './shared';
+import { INDICATOR_LABEL, INDICATOR_ORDER, isGood, signed } from './text';
 import { TimelineChart } from './TimelineChart';
 
 // Guided debrief on the main screen (GDD, "Mode debrief di layar utama"). The facilitator steps
@@ -28,8 +29,6 @@ export const SECTION_LABEL: Record<DebriefSection, string> = {
   penutup: 'Penutup',
 };
 const ALL: DebriefSection[] = ['hasil', 'garisWaktu', 'sebab', 'agenda', 'diskusi', 'duniaNyata', 'kuis', 'penutup'];
-
-const bad = (stat: string, amount: number) => ((stat === 'harga' || stat === 'keresahan') ? amount > 0 : amount < 0);
 
 export function DebriefScreen({ view, send, consoleOpen }: { view: HostView; send: Send; consoleOpen: boolean }) {
   const d = view.debrief!;
@@ -57,9 +56,14 @@ export function DebriefScreen({ view, send, consoleOpen }: { view: HostView; sen
 
   return (
     <>
-      <TopBar view={view} now={Date.now} title={`Debrief · ${SECTION_LABEL[d.section]}`} />
-      <div className="debrief-body flex flex-col gap-6">
-        <p className="chapter-hint">{HINT[d.section]}</p>
+      <TopBar view={view} title={SECTION_LABEL[d.section]} />
+      <div className="debrief-body">
+        {HEAD[d.section] && (
+          <header className="debrief-head">
+            <h1>{HEAD[d.section]!.title}</h1>
+            <p>{HEAD[d.section]!.hint}</p>
+          </header>
+        )}
         {d.section === 'hasil' && <ResultsBody view={view} />}
         {d.section === 'garisWaktu' && <TimelineSection view={view} send={send} />}
         {d.section === 'sebab' && <ChainSection view={view} send={send} />}
@@ -82,36 +86,45 @@ export function DebriefScreen({ view, send, consoleOpen }: { view: HostView; sen
   );
 }
 
-const HINT: Record<DebriefSection, string> = {
-  hasil: 'Siapa mencapai apa, dan bagaimana nasib negara.',
-  garisWaktu: 'Lima indikator selama permainan. Ketuk titik untuk menelusuri penyebabnya.',
-  sebab: 'Keputusan siapa yang menggerakkan angka ini?',
-  agenda: 'Agenda rahasia dibuka satu per satu, dibandingkan dengan tebakan tim lain.',
-  diskusi: 'Apa yang terjadi? Mengapa? Di mana ini terjadi di dunia nyata?',
-  duniaNyata: 'Krisis di permainan ini pernah terjadi sungguhan.',
-  kuis: 'Lima soal yang sama seperti sebelum bermain. Jawab di HP.',
-  penutup: 'Survei tiga pertanyaan di HP, anonim.',
+/** The headline of each section that does not write its own (Hasil, Sebab-akibat, Buka agenda, Diskusi, Dunia Nyata and Penutup do). */
+const HEAD: Partial<Record<DebriefSection, { title: string; hint: string }>> = {
+  garisWaktu: { title: 'Apa yang terjadi pada negara ini?', hint: 'Ketuk satu titik untuk mencari penyebabnya.' },
+  kuis: { title: 'Apakah kelas ini makin paham?', hint: 'Lima soal yang sama seperti sebelum bermain. Jawab di HP.' },
 };
+
+/** One team can break several deals in a year: say it once, with how often. */
+function counted(texts: string[]): string {
+  return [...new Set(texts)].map(text => {
+    const times = texts.filter(t => t === text).length;
+    return times > 1 ? `${text} (${times} kali)` : text;
+  }).join(', ');
+}
 
 function TimelineSection({ view, send }: { view: HostView; send: Send }) {
   const d = view.debrief!;
   const timeline = view.results!.timeline;
   const years = [...new Set(d.markers.map(m => m.year))];
   return (
-    <section className="flex flex-col gap-4">
+    <section className="timeline-section">
       <TimelineChart
         timeline={timeline}
         focus={d.focus}
         onPick={(stat, year) => send({ t: 'debrief', patch: { section: 'sebab', focus: { stat, year } } })}
-      />
-      <p className="text-muted text-xs">Arsiran = zona bahaya. Garis tiap panel memakai skala 0–10 yang sama.</p>
-      {years.length > 0 && (
-        <ol className="flex flex-col gap-1.5">
-          {years.map(year => (
-            <li key={year}><strong>Tahun {year}</strong> {d.markers.filter(m => m.year === year).map(m => m.text).join(' · ')}</li>
-          ))}
-        </ol>
-      )}
+      >
+        <div className="markers">
+          {years.length > 0 && (
+            <>
+              <h2 className="card-title">Yang terjadi</h2>
+              <ol>
+                {years.map(year => (
+                  <li key={year}><strong>Tahun {year}.</strong> {counted(d.markers.filter(m => m.year === year).map(m => m.text))}</li>
+                ))}
+              </ol>
+            </>
+          )}
+          <p className="text-xs text-muted">Bagian bergaris merah adalah zona bahaya. Semua garis memakai skala 0 sampai 10.</p>
+        </div>
+      </TimelineChart>
       <details>
         <summary>Lihat sebagai tabel</summary>
         <TimelineTable timeline={timeline} />
@@ -128,7 +141,7 @@ function ChainSection({ view, send }: { view: HostView; send: Send }) {
   return (
     <div className="chain-grid">
       <aside className="flex flex-col gap-4">
-        <h2 className="kicker">Titik balik</h2>
+        <h2 className="card-title">Titik balik</h2>
         <ul className="flex flex-col gap-2">
           {d.turningPoints.map(p => (
             <li key={`${p.stat}-${p.year}`}>
@@ -155,14 +168,14 @@ function ChainSection({ view, send }: { view: HostView; send: Send }) {
       </aside>
       {chain ? (
         <section className="chain">
-          <h2 className="chain-title">{INDICATOR_LABEL[chain.stat]} tahun {chain.year}: {chain.from} → <strong>{chain.to}</strong></h2>
+          <h1 className="chain-title">{INDICATOR_LABEL[chain.stat]} tahun {chain.year}: {chain.from} → {chain.to}</h1>
           {!chain.links.length && <p className="lead text-muted">Tidak ada yang menggerakkan indikator ini tahun itu.</p>}
-          <ol className="flex flex-col gap-2">
+          <ol className="flex flex-col gap-3">
             {chain.links.map((link, i) => (
               <li key={i} className="link">
-                <span className={`chip-effect ${bad(chain.stat, link.amount) ? 'bad' : 'good'}`}>{signed(link.amount)}</span>
+                <span className={`chip-effect ${isGood(chain.stat, link.amount) ? 'good' : 'bad'}`}>{signed(link.amount)}</span>
                 <div>
-                  <p className="text-md">{link.role && <RoleName role={link.role} />} {link.label}</p>
+                  <p className="text-md font-bold">{link.role && (link.label.includes(ROLE_LABEL[link.role]) ? <RoleMark role={link.role} small /> : <RoleName role={link.role} />)} {link.label}</p>
                   {link.origin && <p className="text-muted">Berasal dari tahun {link.origin.year}: {link.origin.label}</p>}
                   {link.note && <p className="text-muted text-xs">{link.note}</p>}
                 </div>
@@ -171,38 +184,53 @@ function ChainSection({ view, send }: { view: HostView; send: Send }) {
           </ol>
           {chain.clamped && <p className="text-muted text-xs">Sebagian perubahan tertahan batas 0–10, jadi jumlahnya tidak sama persis dengan selisih angka.</p>}
         </section>
-      ) : <p className="lead">Pilih titik balik di kiri.</p>}
+      ) : <h1 className="chain-title">Keputusan siapa yang menggerakkan angka ini? Pilih satu titik balik.</h1>}
     </div>
   );
 }
 
 function AgendaSection({ view, send }: { view: HostView; send: Send }) {
   const d = view.debrief!;
+  // Pemula has no guessing phase.
+  const guessed = view.options.mode !== 'pemula';
   return (
     <section className="flex flex-col gap-4">
-      <div className="card-grid">
-        {d.agendas.map((a, i) => (
-          <article key={a.role} className={`agenda-card role-card flex flex-col gap-2${i < d.agendaShown ? ' open' : ''}`} {...roleProps(a.role)}>
-            <RoleName role={a.role} />
-            {i < d.agendaShown ? (
-              <>
-                <h3 className="text-lg">{a.agendaName} <span className={a.achieved ? 'text-success' : 'text-danger'}>{a.achieved ? '✓ tercapai' : '✗ gagal'}</span></h3>
-                <p className="text-muted text-xs">{a.agendaDescription}</p>
-                <ul className="list">
-                  {a.guesses.map(g => (
-                    <li key={g.by} className={g.correct ? 'text-success' : ''}>
-                      {ROLE_LABEL[g.by]}: {g.guess ?? 'tidak menebak'} {g.guess ? (g.correct ? '✓' : '✗') : ''}
-                    </li>
-                  ))}
-                </ul>
-              </>
-            ) : <p className="text-muted">Tertutup</p>}
-          </article>
-        ))}
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <button className="btn primary" disabled={d.agendaShown >= ROLES.length} onClick={() => send({ t: 'debrief', patch: { agendaShown: d.agendaShown + 1 } })}>Buka agenda berikutnya</button>
-        <button className="btn" disabled={d.agendaShown >= ROLES.length} onClick={() => send({ t: 'debrief', patch: { agendaShown: ROLES.length } })}>Buka semua</button>
+      <header className="debrief-head">
+        <div>
+          <h1>Agenda rahasia dibuka</h1>
+          <p>{guessed ? 'Tepatkah tebakan tim lain?' : 'Apa yang sebenarnya dikejar tiap tim?'}</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button className="btn primary" disabled={d.agendaShown >= ROLES.length} onClick={() => send({ t: 'debrief', patch: { agendaShown: d.agendaShown + 1 } })}>Buka agenda berikutnya</button>
+          <button className="btn" disabled={d.agendaShown >= ROLES.length} onClick={() => send({ t: 'debrief', patch: { agendaShown: ROLES.length } })}>Buka semua</button>
+        </div>
+      </header>
+      <div className="team-row">
+        {d.agendas.map((a, i) => {
+          const open = i < d.agendaShown;
+          return (
+            <div key={a.role} className={`agenda-card${open ? ' open' : ''}`}>
+              <TeamTile role={a.role} label={ROLE_LABEL[a.role]} done={open} expression={open ? (a.achieved ? 'senang' : 'marah') : 'tenang'}
+                status={open ? (a.achieved ? '✓ Tercapai' : '✗ Gagal') : 'Tertutup'}>
+                {open && (
+                  <div className="tile-lines">
+                    <p>{a.agendaName}</p>
+                    <p className="agenda-what">{a.agendaDescription}</p>
+                    {guessed && (
+                      <ul aria-label="Tebakan tim lain">
+                        {a.guesses.map(g => (
+                          <li key={g.by} className={g.correct ? 'text-success font-bold' : ''}>
+                            {g.guess ? (g.correct ? '✓ ' : '✗ ') : ''}{ROLE_LABEL[g.by]}: {g.guess ?? 'tidak menebak'}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
+              </TeamTile>
+            </div>
+          );
+        })}
       </div>
     </section>
   );
@@ -221,21 +249,26 @@ function DiscussionSection({ view, send }: { view: HostView; send: Send }) {
         ))}
       </div>
       <h1 className="question">{round.title}</h1>
-      <ol className="prompts">{round.prompts.map(p => <li key={p}>{p}</li>)}</ol>
-      <p className="text-muted">Setiap tim juga mendapat satu pertanyaan refleksi di HP-nya.</p>
+      <ol className="prompts">{round.prompts.map((p, i) => <li key={p} className="card"><span className="slot" aria-hidden="true">{i + 1}</span>{p}</li>)}</ol>
+      <p className="lead">Setiap tim juga mendapat satu pertanyaan di HP-nya.</p>
     </section>
   );
 }
 
 function RealWorldSection({ view }: { view: HostView }) {
   const note = view.debrief!.realWorld;
+  // The note names its crisis by year; the session's record has the card, and so the photo.
+  const crisisId = view.history?.find(y => y.year === note?.year)?.crisisId;
   if (!note) return <p className="lead">Belum ada kartu Di Dunia Nyata untuk krisis sesi ini.</p>;
   return (
-    <article className="card ruled real-world">
-      <p className="kicker">Di permainan: tahun {note.year}, “{note.crisisTitle}”</p>
-      <h1>{note.title}</h1>
-      <p className="text-display-sm text-copy">{note.text}</p>
-      <p className="text-muted">Sumber: {note.source}{note.when ? `, ${note.when}` : ''}<br /><span className="break-all text-xs">{note.url}</span></p>
+    <article className="card real-world">
+      {crisisId && <CrisisPhoto id={crisisId} year={note.year} />}
+      <div className="real-world-words">
+        <p className="kicker">Di permainan: tahun {note.year}, “{note.crisisTitle}”</p>
+        <h1>{note.title}</h1>
+        <p className="real-world-text">{note.text}</p>
+        <p className="text-xs text-muted">Sumber: {note.source}{note.when ? `, ${note.when}` : ''}<br /><span className="break-all">{note.url}</span></p>
+      </div>
     </article>
   );
 }
