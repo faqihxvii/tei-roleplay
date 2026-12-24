@@ -1,4 +1,4 @@
-import { animate, domAnimation, LazyMotion, MotionConfig } from 'motion/react';
+import { animate, domAnimation, LazyMotion, m, MotionConfig } from 'motion/react';
 import { useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { avSettings, prefersReducedMotion } from './audio/settings';
 
@@ -6,7 +6,7 @@ import { avSettings, prefersReducedMotion } from './audio/settings';
 // counting to its new value, a front page landing on the table. Stamps, the hold fill and the city
 // loops stay in CSS. Durations and curves mirror the --duration-* and --ease-* tokens.
 
-export { m } from 'motion/react';
+export { m };
 
 function subscribeMotion(listener: () => void) {
   const query = typeof matchMedia !== 'undefined' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
@@ -34,6 +34,16 @@ export function MotionRoot({ children }: { children: ReactNode }) {
         {children}
       </MotionConfig>
     </LazyMotion>
+  );
+}
+
+/** A card arriving: remount it with a new `key` to slide the next one in. Only fades under reduced motion. */
+export function SlideIn({ from = 'bawah', delay = 0, className = '', children }: { from?: 'bawah' | 'kanan' | 'kiri'; delay?: number; className?: string; children: ReactNode }) {
+  const start = from === 'bawah' ? { y: 24 } : { x: from === 'kanan' ? 40 : -40 };
+  return (
+    <m.div className={className} initial={{ opacity: 0, ...start }} animate={{ opacity: 1, x: 0, y: 0 }} transition={{ delay, duration: 0.32, ease: EASE.paper }}>
+      {children}
+    </m.div>
   );
 }
 

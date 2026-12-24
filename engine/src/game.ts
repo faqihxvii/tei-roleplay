@@ -373,7 +373,7 @@ function toDeltas(effects: Effects, cause: string, factor = 1): Delta[] {
   return deltas;
 }
 
-function applyDeltas(stats: Stats, deltas: Delta[]): void {
+export function applyDeltas(stats: Stats, deltas: Delta[]): void {
   for (const delta of deltas) stats[delta.stat] += delta.amount;
   for (const stat of Object.keys(LIMITS) as Stat[]) {
     const [min, max] = LIMITS[stat];

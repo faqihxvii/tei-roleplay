@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { Indicator } from '../../engine/src/types';
 import type { PublicStats } from '../../room/src/views';
 import { INDICATOR_LABEL, INDICATOR_ORDER, signed, ZONES } from './text';
@@ -15,19 +15,22 @@ interface Props {
   timeline: { year: number; stats: PublicStats }[];
   focus: { stat: Indicator; year: number } | null;
   onPick?: (stat: Indicator, year: number) => void;
+  /** The sixth cell of the grid, beside the five panels. */
+  children?: ReactNode;
 }
 
-export function TimelineChart({ timeline, focus, onPick }: Props) {
+export function TimelineChart({ timeline, focus, onPick, children }: Props) {
   return (
     <div className="multiples">
       {INDICATOR_ORDER.map(stat => (
         <Panel key={stat} stat={stat} timeline={timeline} focus={focus} onPick={onPick} />
       ))}
+      {children}
     </div>
   );
 }
 
-function Panel({ stat, timeline, focus, onPick }: Props & { stat: Indicator }) {
+function Panel({ stat, timeline, focus, onPick }: Omit<Props, 'children'> & { stat: Indicator }) {
   const [hover, setHover] = useState<number | null>(null);
   const n = Math.max(1, timeline.length - 1);
   const x = (i: number) => PAD.left + (i / n) * (W - PAD.left - PAD.right);

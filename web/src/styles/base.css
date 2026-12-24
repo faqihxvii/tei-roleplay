@@ -15,7 +15,12 @@
     line-height: var(--leading-body);
     -webkit-text-size-adjust: 100%;
   }
-  /* Headings: black weight and display tracking, as on economic.co.id. Sizes are set where used. */
+  /* The field reaches past the page's edges, where a phone rubber-bands. */
+  body:has([data-phase='krisis']) { background: var(--color-phase-krisis); }
+  body:has([data-phase='rapat']) { background: var(--color-phase-rapat); }
+  body:has([data-phase='hasil']) { background: var(--color-phase-hasil); }
+  body:has(:is([data-phase='pengesahan'], [data-phase='muda'])) { background: var(--color-phase-pengesahan); }
+  /* Headings: the heaviest Geist, tracked tight, in sentence case. Sizes are set where used. */
   h1, h2, h3 {
     font-weight: var(--font-weight-black);
     letter-spacing: var(--tracking-display);
@@ -28,11 +33,11 @@
   strong, b { font-weight: var(--font-weight-bold); }
   a { color: inherit; text-decoration: underline; text-underline-offset: var(--spacing-1); text-decoration-thickness: 1px; }
   a:hover { color: var(--color-brand-strong); }
-  :focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
+  :focus-visible { outline: var(--focus-width) solid var(--focus-color); outline-offset: var(--focus-offset); }
   ::selection { background: var(--color-highlight); color: var(--color-on-highlight); }
   ::placeholder { color: var(--color-placeholder); }
   ol.list, ul.list { padding-left: var(--spacing-5); list-style: revert; }
-  kbd { font: inherit; font-size: var(--text-2xs); padding: 0 var(--spacing-1_5); border: 1px solid currentColor; border-radius: var(--radius-control); }
+  kbd { font: inherit; font-size: var(--text-2xs); padding: 0 var(--spacing-1_5); border: 1px solid currentColor; border-radius: var(--radius-small); }
   summary { cursor: pointer; font-weight: var(--font-weight-bold); min-height: var(--spacing-8); }
   fieldset { min-width: 0; }
   legend { font-weight: var(--font-weight-bold); margin-bottom: var(--spacing-2); }

@@ -1,0 +1,72 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import type { DebriefSection } from '../../../room/src/debrief';
+import type { PlayerView } from '../../../room/src/views';
+import { ROLE_CODE } from '../../../engine/src/content/roles';
+import { RoleMark, Timer } from '../shared';
+import { railIndex, stepTitle, YEAR_RAIL } from '../text';
+import { focusTitle } from './Screen';
+import { TeamSheet } from './TeamSheet';
+
+/**
+ * The phone's frame: where the class is, the clock, and one button to the team's own cards. What to
+ * do now is the screen below, one task at a time. A new phase closes the sheet and starts at the top.
+ */
+export function PhoneShell({ view, now, children }: { view: PlayerView; now: () => number; children: ReactNode }) {
+  const phaseKey = `${view.phase}:${view.year}:${view.step}:${view.debrief?.section ?? ''}`;
+  // Open for one phase only: when the key moves on, the sheet is closed without an extra render.
+  const [openIn, setOpenIn] = useState<string | null>(null);
+  const seen = useRef(phaseKey);
+  useEffect(() => {
+    if (seen.current === phaseKey) return;
+    seen.current = phaseKey;
+    // After the closing sheet has handed focus back to its button.
+    const id = setTimeout(() => focusTitle());
+    return () => clearTimeout(id);
+  }, [phaseKey]);
+  // Before the briefing nobody has cards yet, and teams can still change.
+  const hasCards = !!view.team && view.phase !== 'gabung';
+  return (
+    <>
+      <PhoneHeader view={view} now={now} onCards={hasCards ? () => setOpenIn(phaseKey) : undefined} />
+      <div className="phone-page">{children}</div>
+      {hasCards && <TeamSheet view={view} now={now} open={openIn === phaseKey} onOpenChange={open => setOpenIn(open ? phaseKey : null)} />}
+    </>
+  );
+}
+
+const DEBRIEF_TITLE: Record<DebriefSection, string> = {
+  hasil: 'Hasil akhir', garisWaktu: 'Garis waktu', sebab: 'Sebab dan akibat', agenda: 'Buka agenda', diskusi: 'Diskusi', duniaNyata: 'Di dunia nyata', kuis: 'Kuis akhir', penutup: 'Penutup',
+};
+
+function PhoneHeader({ view, now, onCards }: { view: PlayerView; now: () => number; onCards?: () => void }) {
+  const title = view.phase === 'tahun' && view.step ? stepTitle({ step: view.step, year: view.year, practice: view.practice })
+    : view.phase === 'briefing' ? 'Kartu peran' : view.phase === 'tebak' ? 'Tebak agenda' : view.phase === 'selesai' ? DEBRIEF_TITLE[view.debrief?.section ?? 'hasil'] : `Ruangan ${view.code}`;
+  // Before the briefing teams can still change, and after the game there is nothing left to seal.
+  const isJubir = view.team && view.me.isSpokesperson && view.phase !== 'gabung' && view.phase !== 'selesai';
+  return (
+    <header className="phone-head">
+      {view.phase === 'tahun' && view.step && <StepRail at={railIndex(view.step)} />}
+      <div className="phone-head-row">
+        <div className="phone-where">
+          <p>{title}</p>
+          {isJubir && <p><span className="tag">Kamu Jubir</span></p>}
+        </div>
+        <Timer endsAt={view.phaseEndsAt} pausedMs={view.pausedMs} now={now} />
+        {onCards && view.team && (
+          <button type="button" className="team-button" aria-label={`Kartu tim, ${ROLE_CODE[view.team.role]}`} aria-haspopup="dialog" onClick={onCards}>
+            <RoleMark role={view.team.role} />
+          </button>
+        )}
+      </div>
+    </header>
+  );
+}
+
+/** The year as five segments, filled up to the current one. */
+function StepRail({ at }: { at: number }) {
+  return (
+    <ol className="step-rail" aria-label={`Langkah ${at + 1} dari ${YEAR_RAIL.length}: ${YEAR_RAIL[at]}`}>
+      {YEAR_RAIL.map((name, i) => <li key={name} className={i <= at ? 'on' : ''} aria-hidden="true" />)}
+    </ol>
+  );
+}

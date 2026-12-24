@@ -238,6 +238,68 @@ test('pacts: offer, accept, check after the reveal, and score', () => {
   assert.ok(room.state.years[0]!.frontPage.tags.includes('pakta_dilanggar'));
 });
 
+test('term ids travel only where the pact text already does: offers to the two teams, agreed deals to all', () => {
+  const room = inRapat();
+  room.next(T0); // lobi
+  const usaha = spokesperson(room, 'pengusaha');
+  const buruh = spokesperson(room, 'buruh');
+  const warga = spokesperson(room, 'masyarakat');
+  room.proposePact(usaha, 'buruh', 'usahaTahanHarga', 'buruhUpahModerat', 'pactA', T0);
+  for (const id of [usaha, buruh]) {
+    const [offer] = playerView(room, id).pacts;
+    assert.deepEqual([offer!.fromTerm, offer!.toTerm], ['usahaTahanHarga', 'buruhUpahModerat']);
+  }
+  // The lobby lists every term a team may offer, so look at the pacts themselves.
+  assert.deepEqual(playerView(room, warga).pacts, []);
+  assert.deepEqual(hostView(room).pacts, []);
+  room.respondPact(buruh, 'pactA', true, T0);
+  assert.equal(playerView(room, warga).pacts[0]!.fromTerm, 'usahaTahanHarga');
+  assert.equal(hostView(room).pacts[0]!.toTerm, 'buruhUpahModerat');
+});
+
+test('what a year does stays off the phones until every decision is locked', () => {
+  const room = inRapat();
+  const warga = spokesperson(room, 'masyarakat');
+  const before = playerView(room, warga).stats;
+  room.next(T0); // lobi
+  room.proposePact(spokesperson(room, 'pengusaha'), 'buruh', 'usahaTahanHarga', 'buruhUpahModerat', 'pactB', T0);
+  room.respondPact(spokesperson(room, 'buruh'), 'pactB', true, T0);
+  room.next(T0); // pengesahan
+  // One team seals a broken promise: nobody else may see that before the reveal.
+  room.lock(spokesperson(room, 'pengusaha'), { role: 'pengusaha', cardId: null, hargaNaik: true }, T0);
+  const view = playerView(room, warga);
+  assert.equal(view.reveal, null);
+  assert.equal(view.frontPage, null);
+  assert.deepEqual(view.stats, before);
+  assert.equal(view.pacts[0]!.result, null);
+  assert.ok(!JSON.stringify(view).includes('hargaNaik'));
+  room.next(T0); // pengungkapan: the phone now has both ends of the year for its meters
+  const { reveal } = playerView(room, warga);
+  assert.deepEqual(reveal!.statsBefore, before);
+  assert.deepEqual(reveal!.statsAfter, playerView(room, warga).stats);
+  room.next(T0); // koran keeps them
+  assert.deepEqual(playerView(room, warga).reveal!.statsAfter, reveal!.statsAfter);
+});
+
+test('a team\'s own number changes in Hasil from what the phone showed before it, crisis included', () => {
+  let hits = 0; // years whose crisis hit Tabungan, the case that went wrong
+  for (const seed of [1, 2, 3, 4, 5]) {
+    const room = Room.create({ code: 'BCDF', hostToken: 'host-token-aaaaaaaaaaaa', seed, options: { oknum: false }, now: T0 });
+    ['A', 'B', 'C', 'D', 'E'].forEach(name => room.join(name, ids(), T0));
+    room.assign('seimbang', 1, T0);
+    room.startBriefing(T0);
+    const resource = () => playerView(room, spokesperson(room, 'masyarakat')).team!.resource!;
+    while (room.phase !== 'tebak') {
+      if (room.state.step !== 'pengesahan') { room.next(T0); continue; }
+      const before = resource().value;
+      if (room.state.game!.openingDeltas.some(d => d.stat === 'tabungan')) hits++;
+      room.next(T0); // pengungkapan
+      assert.equal(resource().value - resource().change!, before, `seed ${seed}, year ${room.year}`);
+    }
+  }
+  assert.ok(hits > 0);
+});
+
 test('a team is limited to three live pacts per year', () => {
   const room = inRapat();
   room.next(T0);
@@ -585,10 +647,14 @@ test('Pemula: phones vote on the three responses, kesepakatan name them, and the
   room.proposePact(usaha, 'buruh', deal.fromTerm as never, deal.toTerm as never, 'pY', T0);
   const shown = playerView(room, spokesperson(room, 'buruh')).pacts.find(p => p.id === 'pY')!;
   assert.match(shown.fromText, /^Pengusaha memilih ".+"$/);
+  room.next(T0); // pengesahan
+  room.next(T0); // pengungkapan: a card per team, and no lever nobody was asked about
+  assert.ok(hostView(room).reveal!.teams.every(t => t.lines.length === 1));
   // Play to the end: no tebak phase in Pemula.
   while (room.phase === 'tahun') room.next(T0);
   assert.equal(room.phase, 'selesai');
   assert.ok(hostView(room).results);
+  assert.ok(hostView(room).history!.every(y => y.decisions.every(d => d.lines.length === 1)));
 });
 
 // ---------- Linimasa TEI ----------

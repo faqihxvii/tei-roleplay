@@ -7,12 +7,12 @@ import type { HostView, PlayerSummary } from '../../room/src/views';
 import { useHostAudio } from './audio/useHostAudio';
 import { AvControls, Console, useConsoleToggle } from './Console';
 import { DebriefScreen } from './Debrief';
-import { QuizCount } from './Quiz';
+import { QuizCount } from './QuizResults';
 import { Portrait } from './art';
 import { Diorama } from './Diorama';
 import { ReactionLayer, useReactionLayer } from './Reactions';
-import { Board, BoardLegend, RoleMark, roleProps, StepAnnouncer, TeiLogo } from './shared';
-import { whereLabel } from './text';
+import { Board, BoardLegend, roleProps, StepAnnouncer, TeiLogo } from './shared';
+import { phaseOf, whereLabel } from './text';
 import { EdisiKhusus } from './EdisiKhusus';
 import { GuessScreen, TopBar, YearScreen } from './MainScreens';
 import { storage, useClockOffset, useRoomSocket } from './socket';
@@ -62,54 +62,63 @@ function CreateRoom({ onCreated }: { onCreated: (code: string, hostToken: string
   };
 
   return (
-    <main className="host items-center">
-      <div className="flex w-full max-w-form flex-col items-center gap-6 py-10 text-center">
+    <main className="host create" data-phase="muda">
+      <div className="create-intro">
         <TeiLogo />
-        <h1>Buka ruangan <span className="accent-serif">baru.</span></h1>
-        <div className="create-cast" aria-hidden="true">
+        <h1 className="chapter-question">Buka ruangan baru</h1>
+        <p className="chapter-hint">Lima tim memerintah satu negara selama lima tahun. Pilih cara bermain kelas ini.</p>
+        <div className="cast-row" aria-hidden="true">
           {ROLES.map(role => <Portrait key={role} role={role} className="cast-face" />)}
         </div>
-        <p className="lead">Lima tim memerintah satu negara selama lima tahun. Siapkan proyektor, lalu pilih cara bermain kelas ini.</p>
+        {error && <p className="text-danger font-bold" role="alert">{error}</p>}
+        <button className="btn primary big" onClick={create} disabled={busy}>{busy ? 'Membuka…' : 'Buka ruangan'}</button>
       </div>
-      <div className="flex w-full max-w-form flex-col gap-3">
-      <fieldset className="flex flex-col gap-2">
-        <legend className="kicker">Tingkat kesulitan</legend>
-        <label className="check">
-          <input type="radio" name="mode" checked={mode === 'pemula'} onChange={() => setMode('pemula')} />
-          <span><strong>Pemula.</strong> Setiap krisis memberi tiap tim tiga pilihan respons dengan akibat yang tertulis jelas. Satu ketukan per tim. Cocok untuk kelas pertama.</span>
-        </label>
-        <label className="check">
-          <input type="radio" name="mode" checked={mode === 'lanjutan'} onChange={() => setMode('lanjutan')} />
-          <span><strong>Lanjutan.</strong> Kartu kebijakan, pilihan kebijakan tiap peran (pajak, bunga, harga, upah, konsumsi), kekuatan khusus, dan tebak agenda di akhir.</span>
-        </label>
-      </fieldset>
-      <fieldset className="flex flex-col gap-2">
-        <legend className="kicker">Paket krisis</legend>
-        {PACK_CHOICES.map(pack => (
-          <label key={pack.id} className="check">
-            <input type="radio" name="crisisPack" checked={crisisPack === pack.id} onChange={() => setCrisisPack(pack.id)} />
-            <span><strong>{pack.title}.</strong> {pack.blurb}</span>
-          </label>
-        ))}
-      </fieldset>
-      <label className="check">
-        <input type="checkbox" checked={oknum} onChange={e => setOknum(e.target.checked)} />
-        <span><strong>Mode Oknum.</strong> Satu tim diam-diam bermain untuk membuat negara kolaps.</span>
-      </label>
-      <label className="check">
-        <input type="checkbox" checked={latihan} onChange={e => setLatihan(e.target.checked)} />
-        <span><strong>Tahun 0 latihan.</strong> Satu putaran terpandu 3 menit setelah briefing, di negara simulasi yang hasilnya dibuang.</span>
-      </label>
-      <label className="check">
-        <input type="checkbox" checked={kuis} onChange={e => setKuis(e.target.checked)} />
-        <span><strong>Kuis pra/pasca.</strong> Lima soal di HP sebelum bermain dan di akhir debrief, untuk mengukur pemahaman kelas.</span>
-      </label>
-      <label className="check">
-        <input type="checkbox" checked={santai} onChange={e => setSantai(e.target.checked)} />
-        <span><strong>Tempo Santai.</strong> Rapat, Negosiasi dan Pengesahan 50% lebih lama, untuk kelas yang butuh waktu baca lebih panjang.</span>
-      </label>
-        {error && <p className="text-danger" role="alert">{error}</p>}
-        <button className="btn primary big mt-3" onClick={create} disabled={busy}>{busy ? 'Membuka…' : 'Buka ruangan'}</button>
+      <div className="create-options">
+        <fieldset>
+          <legend>Tingkat kesulitan</legend>
+          <div className="check-grid">
+            <label className="check">
+              <input type="radio" name="mode" checked={mode === 'pemula'} onChange={() => setMode('pemula')} />
+              <span><strong>Pemula.</strong> Setiap tim memilih satu dari tiga respons, dengan akibat yang tertulis jelas. Cocok untuk kelas pertama.</span>
+            </label>
+            <label className="check">
+              <input type="radio" name="mode" checked={mode === 'lanjutan'} onChange={() => setMode('lanjutan')} />
+              <span><strong>Lanjutan.</strong> Kartu kebijakan, pajak, bunga, harga, upah dan konsumsi, kekuatan khusus, lalu tebak agenda di akhir.</span>
+            </label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Paket krisis</legend>
+          <div className="check-grid">
+            {PACK_CHOICES.map(pack => (
+              <label key={pack.id} className="check">
+                <input type="radio" name="crisisPack" checked={crisisPack === pack.id} onChange={() => setCrisisPack(pack.id)} />
+                <span><strong>{pack.title}.</strong> {pack.blurb}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Tambahan</legend>
+          <div className="check-grid">
+            <label className="check">
+              <input type="checkbox" checked={latihan} onChange={e => setLatihan(e.target.checked)} />
+              <span><strong>Tahun 0 latihan.</strong> Satu putaran terpandu 3 menit. Hasilnya dibuang.</span>
+            </label>
+            <label className="check">
+              <input type="checkbox" checked={kuis} onChange={e => setKuis(e.target.checked)} />
+              <span><strong>Kuis pra/pasca.</strong> Lima soal di HP sebelum dan sesudah bermain.</span>
+            </label>
+            <label className="check">
+              <input type="checkbox" checked={santai} onChange={e => setSantai(e.target.checked)} />
+              <span><strong>Tempo Santai.</strong> Rapat, Negosiasi dan Pengesahan 50% lebih lama.</span>
+            </label>
+            <label className="check">
+              <input type="checkbox" checked={oknum} onChange={e => setOknum(e.target.checked)} />
+              <span><strong>Mode Oknum.</strong> Satu tim diam-diam ingin negara kolaps.</span>
+            </label>
+          </div>
+        </fieldset>
       </div>
     </main>
   );
@@ -144,11 +153,11 @@ function HostRoom({ code, token, onLost }: { code: string; token: string; onLost
     return () => clearTimeout(id);
   }, [notice]);
 
-  if (!view) return <main className="host items-center justify-center">Menghubungkan ke ruangan {code}…</main>;
+  if (!view) return <main className="host items-center justify-center" data-phase="muda"><p className="chapter-hint">Menghubungkan ke ruangan {code}…</p></main>;
   if (printing) return <EdisiKhusus view={view} />;
 
   return (
-    <main className="host">
+    <main className="host" data-phase={phaseOf(view)}>
       {status !== 'terhubung' && <p className="banner" role="status">Koneksi server putus. Menyambung ulang…</p>}
       {notice && <p className="banner warn" role="alert">{notice}</p>}
       <StepAnnouncer label={whereLabel(view)} />
@@ -156,7 +165,7 @@ function HostRoom({ code, token, onLost }: { code: string; token: string; onLost
       {view.phase === 'gabung' && <Lobby view={view} send={send} />}
       {view.phase === 'briefing' && <Briefing view={view} send={send} />}
       {view.phase === 'tahun' && <YearScreen view={view} now={clock.now} send={send} />}
-      {view.phase === 'tebak' && <GuessScreen view={view} now={clock.now} send={send} />}
+      {view.phase === 'tebak' && <GuessScreen view={view} send={send} />}
       {view.phase === 'selesai' && view.debrief && <DebriefScreen view={view} send={send} consoleOpen={consoleOpen} />}
       {view.phase !== 'gabung' && (
         <button className="console-toggle" onClick={() => setConsoleOpen(!consoleOpen)} aria-expanded={consoleOpen}>
@@ -182,10 +191,9 @@ function JoinPanel({ code }: { code: string }) {
   return (
     <section className="join-panel">
       <div className="qr" role="img" aria-label={`Kode QR menuju ${url}`} dangerouslySetInnerHTML={{ __html: svg }} />
-      <div className="flex flex-col gap-2">
-        <p className="kicker">Pindai QR atau buka</p>
-        <p className="join-url">{location.host}</p>
-        <p className="kicker mt-3">lalu masukkan kode</p>
+      <div className="join-words">
+        <h1>Pindai untuk masuk</h1>
+        <p>atau buka <strong className="join-url">{location.host}</strong> dan ketik kode</p>
         <p className="room-code" aria-label={`Kode ruangan ${code.split('').join(' ')}`}>{code}</p>
         {localOnly && (
           <p className="text-xs text-danger">Halaman ini dibuka lewat localhost, jadi HP tidak bisa menjangkaunya. Buka lewat alamat jaringan laptop (mis. http://192.168.1.10:5173/host).</p>
@@ -196,28 +204,31 @@ function JoinPanel({ code }: { code: string }) {
 }
 
 function Lobby({ view, send }: { view: HostView; send: (m: ClientMessage) => void }) {
-  const connected = view.players.filter(p => p.connected).length;
+  const offline = view.players.filter(p => !p.connected).length;
   return (
     <>
       <div className="lobby-top">
         <JoinPanel code={view.code} />
-        <section className="card gap-4 p-5">
-          <p className="count"><strong>{view.players.length}</strong> pemain · {connected} terhubung</p>
-          <QuizCount view={view} stage="pra" />
-          <p className="badge">{view.options.mode === 'lanjutan' ? 'Lanjutan' : 'Pemula'}</p>
-          <p className="badge">{PACK_CHOICES.find(pack => pack.id === (view.options.crisisPack ?? 'klasik'))?.title ?? 'Klasik'}</p>
-          {view.options.oknum && <p className="badge">Mode Oknum aktif</p>}
-          <div className="flex flex-wrap gap-2">
+        <section className="card lobby-start">
+          <div>
+            <p className="count"><strong>{view.players.length}</strong> pemain{offline > 0 && `, ${offline} terputus`}</p>
+            <QuizCount view={view} stage="pra" />
+          </div>
+          <p className="chips-row">
+            <span className="tag soft">{view.options.mode === 'lanjutan' ? 'Lanjutan' : 'Pemula'}</span>
+            <span className="tag soft">{PACK_CHOICES.find(pack => pack.id === (view.options.crisisPack ?? 'klasik'))?.title ?? 'Klasik'}</span>
+            {view.options.oknum && <span className="tag">Mode Oknum</span>}
+          </p>
+          <div className="lobby-assign">
             <button className="btn" onClick={() => send({ t: 'assign', mode: 'acak' })} disabled={!view.players.length}>Bagi acak</button>
             <button className="btn" onClick={() => send({ t: 'assign', mode: 'seimbang' })} disabled={!view.players.length}>Bagi seimbang</button>
           </div>
-          <p className="text-xs text-muted">Seret nama ke tim lain, atau pakai menu di setiap nama. Bagi seimbang mempertahankan tim yang sudah diatur.</p>
-          <button className="btn primary" onClick={() => send({ t: 'startBriefing' })} disabled={!view.players.length}>Mulai briefing peran</button>
-          <p className="text-xs text-muted">Pemain tanpa tim akan dimasukkan ke tim terkecil. Tim tanpa anggota dimainkan lewat konsol fasilitator.</p>
+          <button className="btn primary big" onClick={() => send({ t: 'startBriefing' })} disabled={!view.players.length}>Mulai briefing peran</button>
           <AvControls compact />
         </section>
       </div>
       <Teams view={view} editable send={send} />
+      <p className="lobby-help">Seret nama ke tim lain, atau tekan ⇄ di samping nama. Bagi seimbang mempertahankan tim yang sudah diatur. Pemain tanpa tim masuk ke tim terkecil.</p>
     </>
   );
 }
@@ -225,14 +236,12 @@ function Lobby({ view, send }: { view: HostView; send: (m: ClientMessage) => voi
 function Briefing({ view, send }: { view: HostView; send: (m: ClientMessage) => void }) {
   return (
     <>
-      <TopBar view={view} now={Date.now} />
-      <section className="grid items-center gap-10 lg:grid-cols-2">
-        <div className="flex flex-col gap-5">
-          <p className="kicker">Sebelum Tahun 1</p>
-          <h1 className="chapter-question">Baca kartu peranmu.</h1>
-          <p className="chapter-hint">Kartu peran dan agenda rahasia timmu ada di HP. Jangan perlihatkan ke tim lain. Mulai kalau semua tim sudah membaca.</p>
-          <QuizCount view={view} stage="pra" />
-          <div className="flex flex-wrap gap-3">
+      <TopBar view={view} />
+      <section className="briefing-hero">
+        <div className="chapter-words">
+          <h1 className="chapter-question">Baca kartu peranmu</h1>
+          <p className="chapter-hint">Agenda rahasiamu ada di HP. Jangan perlihatkan ke tim lain.</p>
+          <div className="briefing-actions">
             {view.options.latihan ? (
               <>
                 <button className="btn primary big" onClick={() => send({ t: 'begin', practice: true })}>Mulai Tahun 0 (latihan)</button>
@@ -241,17 +250,18 @@ function Briefing({ view, send }: { view: HostView; send: (m: ClientMessage) => 
             ) : (
               <button className="btn primary big" onClick={() => send({ t: 'begin', practice: false })}>Mulai Tahun 1</button>
             )}
+            <QuizCount view={view} stage="pra" />
           </div>
         </div>
         {view.stats && <Diorama stats={view.stats} />}
       </section>
+      <Teams view={view} />
       {view.stats && (
-        <section className="grid items-start gap-6 lg:grid-cols-3" aria-label="Cara membaca papan negara">
+        <section className="country-strip lesson" aria-label="Cara membaca papan negara">
           <BoardLegend />
-          <div className="lg:col-span-2"><Board stats={view.stats} /></div>
+          <Board stats={view.stats} strip />
         </section>
       )}
-      <Teams view={view} />
     </>
   );
 }
@@ -259,7 +269,7 @@ function Briefing({ view, send }: { view: HostView; send: (m: ClientMessage) => 
 function Teams({ view, editable = false, send }: { view: HostView; editable?: boolean; send?: (m: ClientMessage) => void }) {
   const [dragOver, setDragOver] = useState<Role | 'none' | null>(null);
   const dragged = useRef<string | null>(null);
-  const columns: (Role | null)[] = editable ? [...ROLES, null] : [...ROLES];
+  const columns: (Role | null)[] = editable ? [null, ...ROLES] : [...ROLES];
 
   const drop = (role: Role | null) => (event: DragEvent) => {
     event.preventDefault();
@@ -273,36 +283,38 @@ function Teams({ view, editable = false, send }: { view: HostView; editable?: bo
     <section className="teams" aria-label="Tim">
       {columns.map(role => {
         const members = view.players.filter(p => p.role === role);
+        // Players without a team stand in one wide row above the five.
         if (role === null && !members.length) return null;
         const key = role ?? 'none';
+        const isJubir = (p: PlayerSummary) => !!role && view.spokespeople[role] === p.id;
         return (
           <div
             key={key}
-            className={`team${role ? ' role-card' : ''}${dragOver === key ? ' drag-over' : ''}`}
+            className={`team${role ? ' role-card' : ' none'}${dragOver === key ? ' drag-over' : ''}`}
             {...(role ? roleProps(role) : {})}
             onDragOver={editable ? e => { e.preventDefault(); setDragOver(key); } : undefined}
             onDragLeave={editable ? () => setDragOver(null) : undefined}
             onDrop={editable ? drop(role) : undefined}
           >
-            {role && <Portrait role={role} className="team-portrait" />}
-            <h2 className="flex items-center gap-2 text-sm">
-              {role && <RoleMark role={role} small />}
-              {role ? ROLE_LABEL[role] : 'Belum dapat tim'}
-              <span className="font-regular text-muted">· {members.length}</span>
-            </h2>
-            {role && view.offlineRoles.includes(role) && <p className="text-xs text-muted">Dimainkan lewat konsol fasilitator</p>}
-            <ul className="chips">
-              {members.map(p => (
-                <PlayerChip
-                  key={p.id}
-                  player={p}
-                  spokesperson={!!role && view.spokespeople[role] === p.id}
-                  editable={editable}
-                  send={send}
-                  onDragStart={() => { dragged.current = p.id; }}
-                />
-              ))}
-            </ul>
+            <div className="team-head">
+              {role && <Portrait role={role} className="team-portrait" />}
+              <h2>{role ? ROLE_LABEL[role] : 'Belum dapat tim'}</h2>
+              <span className="team-count">{members.length}<span className="sr-only"> pemain</span></span>
+            </div>
+            {role && view.offlineRoles.includes(role) && <p className="text-xs text-muted">Tanpa HP, dimainkan fasilitator</p>}
+            {editable && send ? (
+              <ul className="chips">
+                {members.map(p => <PlayerChip key={p.id} player={p} send={send} onDragStart={() => { dragged.current = p.id; }} />)}
+              </ul>
+            ) : (
+              <ul className="team-names">
+                {[...members].sort((a, b) => Number(isJubir(b)) - Number(isJubir(a))).map(p => (
+                  <li key={p.id} className={p.connected ? '' : 'offline'}>
+                    {p.nickname}{isJubir(p) && <span className="tag">Jubir</span>}{!p.connected && <span className="sr-only"> (terputus)</span>}
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         );
       })}
@@ -310,25 +322,21 @@ function Teams({ view, editable = false, send }: { view: HostView; editable?: bo
   );
 }
 
-function PlayerChip({ player, spokesperson, editable, send, onDragStart }: {
-  player: PlayerSummary;
-  spokesperson: boolean;
-  editable: boolean;
-  send?: (m: ClientMessage) => void;
-  onDragStart: () => void;
-}) {
+/** A player in the lobby: drag the name, or use the two small controls beside it. */
+function PlayerChip({ player, send, onDragStart }: { player: PlayerSummary; send: (m: ClientMessage) => void; onDragStart: () => void }) {
   return (
     <li
       className={`chip${player.connected ? '' : ' offline'}`}
-      draggable={editable}
-      onDragStart={editable ? e => { e.dataTransfer.setData('text/plain', player.id); onDragStart(); } : undefined}
+      draggable
+      onDragStart={e => { e.dataTransfer.setData('text/plain', player.id); onDragStart(); }}
     >
       <span className="dot" aria-hidden="true" />
-      <span className="name">{player.nickname}</span>
-      {spokesperson && <span className="tag" title="Jubir tahun ini">Jubir</span>}
-      {!player.connected && <span className="sr-only">(terputus)</span>}
-      {editable && send && (
-        <span className="controls">
+      <span className="name" title={player.nickname}>{player.nickname}</span>
+            {!player.connected && <span className="sr-only">(terputus)</span>}
+      <span className="controls">
+        {/* The native menu lies invisibly over its sign, so a name and its controls fit on one line. */}
+        <span className="chip-move">
+          <span aria-hidden="true">⇄</span>
           <select
             aria-label={`Pindahkan ${player.nickname}`}
             value={player.role ?? ''}
@@ -337,15 +345,15 @@ function PlayerChip({ player, spokesperson, editable, send, onDragStart }: {
             <option value="">Tanpa tim</option>
             {ROLES.map(r => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
           </select>
-          <button
-            className="icon-btn"
-            aria-label={`Keluarkan ${player.nickname}`}
-            onClick={() => { if (confirm(`Keluarkan ${player.nickname} dari ruangan?`)) send({ t: 'kick', playerId: player.id }); }}
-          >
-            ×
-          </button>
         </span>
-      )}
+        <button
+          className="chip-kick"
+          aria-label={`Keluarkan ${player.nickname}`}
+          onClick={() => { if (confirm(`Keluarkan ${player.nickname} dari ruangan?`)) send({ t: 'kick', playerId: player.id }); }}
+        >
+          ×
+        </button>
+      </span>
     </li>
   );
 }

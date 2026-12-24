@@ -1,16 +1,20 @@
-import { useEffect, useState } from 'react';
-import type { Role } from '../../engine/src/types';
+import { useEffect, useState, type ReactNode } from 'react';
+import { ROLE_LABEL } from '../../engine/src/content/roles';
+import type { Indicator, Role } from '../../engine/src/types';
 import type { ClientMessage } from '../../room/src/protocol';
-import type { HostView, PublicStats, RevealView } from '../../room/src/views';
-import { CrisisArt, endExpression, Portrait } from './art';
-import { Concepts, Glossed } from './Glossary';
+import type { HostView, PactView, PublicStats, RevealView } from '../../room/src/views';
+import { CrisisArt, endExpression, Portrait, type Expression } from './art';
+import { Glossed } from './Glossary';
 import { cueBus } from './audio/bus';
 import { revealCue } from './audio/derive';
 import { Confetti } from './Celebrate';
 import { LinimasaStage } from './Linimasa';
 import { AnimatedNumber, DUR, EASE, m } from './motion';
-import { Board, RoleMark, RoleName, TeiLogo, Timer, roleProps, useSequence } from './shared';
-import { COLLAPSE_LABEL, ENDING_LABEL, INDICATOR_LABEL, INDICATOR_ORDER, coachFor, signed, STEP_HINT, STEP_HINT_PEMULA, STEP_LABEL } from './text';
+import { STEP_HINT, STEP_HINT_PEMULA, coachFor } from './hostText';
+import { REVEAL_LEAD_SECONDS, REVEAL_STEP_MS } from './reveal';
+import { Board, EffectChip, Meters, RoleMark, RoleName, Stamp, TeiLogo, Ticket, Timer, roleProps, useSequence } from './shared';
+import { cardLine, changesBetween, COLLAPSE_LABEL, ENDING_LABEL, INDICATOR_LABEL, INDICATOR_ORDER, railIndex, STEP_LABEL, stepTitle, YEAR_RAIL } from './text';
+import { ViewPills } from './ViewPills';
 
 // The projected main screen during the year loop and the end of the game. Text sized to be read
 // from the back row; one focus per phase (GDD, "UX/UI").
@@ -18,47 +22,35 @@ import { COLLAPSE_LABEL, ENDING_LABEL, INDICATOR_LABEL, INDICATOR_ORDER, coachFo
 type Send = (message: ClientMessage) => void;
 
 /**
- * The main screen's one-line header: where the class is (year, and the year's six chapters), and on
- * the right either the clock or, for steps without one, the facilitator's button to move on. What to
- * do now is not here: it is the chapter's own headline.
+ * The main screen's first line: where the class is, the year's five steps as a rail (the same one the
+ * phones show), and for steps without a clock the facilitator's button to move on. The clock itself
+ * is big and round beside the chapter's headline (Hero).
  */
-export function TopBar({ view, now, send, title }: { view: HostView; now: () => number; send?: Send; title?: string }) {
-  const where = title ?? (view.phase === 'tahun'
-    ? null
-    : view.phase === 'tebak' ? 'Tebak agenda' : view.phase === 'briefing' ? 'Briefing peran' : 'Hasil akhir');
+export function TopBar({ view, send, title }: { view: HostView; send?: Send; title?: string }) {
+  const inYear = view.phase === 'tahun' && !!view.step;
   const clock = view.phaseEndsAt !== null || view.pausedMs !== null;
   const canMoveOn = !!send && !clock && (view.phase === 'briefing' || view.phase === 'tahun' || view.phase === 'tebak');
   return (
-    <header className={`topbar${view.practice ? ' practice' : ''}`}>
-      <TeiLogo />
+    <header className="topbar">
+      {!inYear && <TeiLogo />}
       <p className="topbar-title">
-        {where ?? (view.practice
-          ? <>Tahun 0 <span className="tag soft practice-tag">Latihan</span></>
-          : <>Tahun {view.year}<span className="of">/ {view.maxYears}</span></>)}
+        {title ?? (!inYear ? (view.phase === 'tebak' ? 'Tebak agenda' : 'Briefing peran')
+          : view.practice ? <>{YEAR_RAIL[railIndex(view.step!)]} <span className="tag practice-tag">Latihan</span></>
+            : stepTitle({ step: view.step!, year: view.year, practice: false }))}
       </p>
-      {view.phase === 'tahun' && view.step ? <StoryRail step={view.step} /> : <span />}
+      {inYear && <YearRail at={railIndex(view.step!)} />}
       <div className="topbar-end">
-        <span className="room-tag">Ruangan {view.code}</span>
-        {clock && <Timer endsAt={view.phaseEndsAt} pausedMs={view.pausedMs} now={now} big />}
-        {canMoveOn && <button type="button" className="btn primary" onClick={() => send({ t: 'next' })}>Lanjut →</button>}
+        <span className="room-tag">Ruangan <strong>{view.code}</strong></span>
+        {canMoveOn && <button type="button" className="btn" onClick={() => send({ t: 'next' })}>Lanjut →</button>}
       </div>
     </header>
   );
 }
 
-const CHAPTERS = ['krisis', 'rapat', 'lobi', 'pengesahan', 'pengungkapan', 'koran'] as const;
-
-/** The year as six chapters on one slim line: the current one named in red, the next one named quietly. */
-function StoryRail({ step }: { step: NonNullable<HostView['step']> }) {
-  const at = CHAPTERS.indexOf(step);
+function YearRail({ at }: { at: number }) {
   return (
-    <ol className="story-rail" aria-label={`Babak ${at + 1} dari ${CHAPTERS.length}: ${STEP_LABEL[step]}`}>
-      {CHAPTERS.map((chapter, i) => (
-        <li key={chapter} className={i < at ? 'done' : i === at ? 'now' : i === at + 1 ? 'next' : ''} aria-current={i === at ? 'step' : undefined}>
-          {i === at && <m.span key={step} className="story-fill" aria-hidden="true" initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: DUR.slow, ease: EASE.paper }} />}
-          <span className="story-name">{STEP_LABEL[chapter]}</span>
-        </li>
-      ))}
+    <ol className="year-rail" aria-label={`Langkah ${at + 1} dari ${YEAR_RAIL.length}: ${YEAR_RAIL[at]}`}>
+      {YEAR_RAIL.map((name, i) => <li key={name} className={i <= at ? 'on' : ''} aria-hidden="true" />)}
     </ol>
   );
 }
@@ -66,7 +58,20 @@ function StoryRail({ step }: { step: NonNullable<HostView['step']> }) {
 /** What the class does in this chapter, as one line under its headline. */
 function hintFor(view: HostView): string {
   const pemula = view.options.mode === 'pemula';
-  return view.practice ? coachFor(view.step!, pemula).main : (pemula && STEP_HINT_PEMULA[view.step!]) || STEP_HINT[view.step!];
+  return view.practice ? coachFor(view.step!, pemula) : (pemula && STEP_HINT_PEMULA[view.step!]) || STEP_HINT[view.step!];
+}
+
+/** A chapter's headline and one line of help, with the round clock beside them while it runs. */
+function Hero({ view, now, title, long = false, children }: { view: HostView; now?: () => number; title: string; long?: boolean; children?: ReactNode }) {
+  return (
+    <div className="chapter-hero">
+      <div className="chapter-words">
+        <h1 className={`chapter-question${long ? ' long' : ''}`}>{title}</h1>
+        {children && <p className="chapter-hint">{children}</p>}
+      </div>
+      {now && <Timer endsAt={view.phaseEndsAt} pausedMs={view.pausedMs} now={now} round />}
+    </div>
+  );
 }
 
 export function YearScreen({ view, now, send }: { view: HostView; now: () => number; send: Send }) {
@@ -74,159 +79,194 @@ export function YearScreen({ view, now, send }: { view: HostView; now: () => num
   if (step === 'pengungkapan' && view.reveal) {
     return (
       <>
-        <TopBar view={view} now={now} send={send} />
-        <RevealStage reveal={view.reveal} />
+        <TopBar view={view} send={send} />
+        <RevealStage key={`${view.practice ? 0 : view.year}`} reveal={view.reveal} />
       </>
     );
   }
   // One focus per chapter. The country's numbers sit in a quiet strip at the foot of the screen;
-  // they take the stage only when decisions move them (Pengungkapan).
+  // they take the stage only when decisions move them (Hasil).
+  const scrolls = step === 'rapat' || step === 'lobi' || step === 'koran';
   return (
     <>
-      <TopBar view={view} now={now} send={send} />
+      <TopBar view={view} send={send} />
       <m.div
         key={`${view.practice ? 0 : view.year}-${step}`}
         className={`chapter chapter-${step}`}
-        // Negosiasi and Linimasa can outgrow a small projector; a keyboard can then scroll them.
-        tabIndex={step === 'lobi' || step === 'koran' ? 0 : undefined}
-        aria-label={step === 'lobi' || step === 'koran' ? STEP_LABEL[step] : undefined}
+        // Long options, many deals and the Linimasa can outgrow a small projector; a keyboard can then scroll them.
+        tabIndex={scrolls ? 0 : undefined}
+        role={scrolls ? 'region' : undefined}
+        aria-label={scrolls ? STEP_LABEL[step] : undefined}
         initial={{ opacity: 0, y: 24 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: DUR.base, ease: EASE.paper }}
       >
         {step === 'krisis' && <CrisisStage view={view} />}
-        {step === 'rapat' && <TeamsStage view={view} />}
-        {step === 'lobi' && <LobbyTable view={view} />}
-        {step === 'pengesahan' && <TeamsStage view={view} />}
+        {step === 'rapat' && <RapatStage view={view} now={now} />}
+        {step === 'lobi' && <LobiStage view={view} now={now} />}
+        {step === 'pengesahan' && <PengesahanStage view={view} now={now} />}
         {step === 'koran' && view.frontPage && <LinimasaStage page={view.frontPage} growth={view.growth} />}
       </m.div>
-      {step !== 'koran' && view.stats && <div className="country-strip"><Board stats={view.stats} strip /></div>}
+      {/* What the decisions did, counted as in Hasil and on the phones: from the country the crisis left behind. */}
+      {step === 'koran' && view.reveal ? (
+        <div className="country-meters"><Meters wide stats={view.reveal.statsAfter} changes={changesBetween(view.reveal.statsBefore, view.reveal.statsAfter)} /></div>
+      ) : view.stats && <div className="country-strip"><Board stats={view.stats} strip /></div>}
     </>
   );
 }
 
+/** The crisis: a huge headline and its story, a framed picture, and the rule it brings this year. */
 function CrisisStage({ view }: { view: HostView }) {
   const crisis = view.crisis;
   if (!crisis) return null;
   return (
     <article className="crisis-card">
-      {view.pemilu && view.stats && (
-        <p className="election">Tahun pemilu. Hasil survei Kepercayaan Publik: <strong>{view.stats.kepercayaan}</strong> dari 10.</p>
-      )}
-      <div className="crisis-top">
-        <div className="flex flex-col gap-4">
-          <p className="kicker">Krisis tahun {view.year} · {crisis.category}</p>
-          <h1 className="crisis-title">{crisis.title}</h1>
-          <p className="crisis-narrative"><Glossed text={crisis.narrative} /></p>
-          <div className="flex flex-wrap gap-2">
-            {crisis.opening.map(o => (
-              <span key={o.stat} className={`chip-effect ${(o.stat === 'harga' || o.stat === 'keresahan') === o.amount > 0 ? 'bad' : 'good'}`}>
-                {INDICATOR_LABEL[o.stat as keyof typeof INDICATOR_LABEL]} {signed(o.amount)}
-              </span>
-            ))}
-          </div>
-          <Concepts list={crisis.concepts} />
+      <div className="crisis-words">
+        {view.pemilu && view.stats && (
+          <p className="election">Tahun pemilu. Survei Kepercayaan: <strong>{view.stats.kepercayaan}</strong> dari 10.</p>
+        )}
+        <h1 className={`crisis-title${crisis.title.length > (view.pemilu ? 20 : 36) ? ' long' : ''}`}>{crisis.title}</h1>
+        <p className="crisis-narrative"><Glossed text={crisis.narrative} /></p>
+        <div className="crisis-chips">
+          {crisis.opening.map(o => <EffectChip key={o.stat} stat={o.stat as Indicator} amount={o.amount} />)}
         </div>
-        <div className="flex flex-col gap-4">
+      </div>
+      <div className="crisis-side">
+        <div className="crisis-frame">
           <CrisisArt id={crisis.id} />
-          <p className="callout plain text-display-sm"><span className="kicker">Aturan tahun ini</span><br />{crisis.ruleText}</p>
-          <p className="callout text-display-sm"><span className="kicker">Pertanyaan untuk Rapat Tim</span><br /><Glossed text={crisis.question} /></p>
-          {view.year >= 3 && <p className="text-muted">Mulai tahun 3, krisis menghantam dua kali lebih keras.</p>}
+          <Portrait role="pemerintah" expression="panik" />
+        </div>
+        <div className="crisis-rule paper">
+          <p className="kicker">{view.practice ? 'Tahun latihan' : 'Aturan tahun ini'}</p>
+          <p>{view.practice ? hintFor(view) : crisis.ruleText}</p>
+          {view.year >= 3 && <p className="crisis-rule-note">Mulai tahun 3, krisis menghantam dua kali lebih keras.</p>}
         </div>
       </div>
     </article>
   );
 }
 
-/** Five dots, one per team: how many have said they are done talking. */
-function ReadyMeter({ view }: { view: HostView }) {
-  const done = view.teams.filter(t => t.ready).length;
+/** One team as a card with its face: what it is doing now stands in the foot, black once it is done. */
+export function TeamTile({ role, label, expression, done = false, status, note, stamp, children }: {
+  role: Role;
+  label: string;
+  expression?: Expression;
+  done?: boolean;
+  status: string;
+  note?: string;
+  stamp?: string;
+  children?: ReactNode;
+}) {
   return (
-    <p className="ready-meter" role="status">
-      <span className="dots" aria-hidden="true">
-        {view.teams.map(t => <m.span key={t.role} className={`dot${t.ready ? ' on' : ''}`} animate={{ scale: t.ready ? [1, 1.6, 1] : 1 }} transition={{ duration: DUR.base, ease: EASE.slam }} />)}
-      </span>
-      {done === view.teams.length ? 'Semua tim selesai.' : `${done} dari ${view.teams.length} tim selesai`}
-    </p>
+    <div className={`team-tile role-card${done ? ' done' : ''}`} {...roleProps(role)}>
+      <div className="team-tile-face"><Portrait role={role} expression={expression} fallback={<RoleMark role={role} />} /></div>
+      <h2 className="team-tile-name">{label}</h2>
+      {children}
+      <p className="status">{status}{note && <span>{note}</span>}</p>
+      {stamp && <Stamp small>{stamp}</Stamp>}
+    </div>
   );
 }
 
-/** Rapat and Pengesahan: one question, then the five teams and where each one stands. */
-function TeamsStage({ view }: { view: HostView }) {
-  const pengesahan = view.step === 'pengesahan';
-  const signedCount = view.teams.filter(t => t.locked).length;
+/** The five teams while they talk: Siap, or how many have chosen so far. */
+function TalkingTeams({ view, options, votes = false }: { view: HostView; options?: (role: Role) => string[] | undefined; votes?: boolean }) {
+  return (
+    <section className={`team-row${options ? ' with-options' : ''}`} aria-label="Tim">
+      {view.teams.map(team => {
+        const done = team.locked || team.ready;
+        const names = options?.(team.role);
+        return (
+          <TeamTile
+            key={team.role} role={team.role} label={team.label} done={done} expression={done ? 'senang' : 'tenang'}
+            status={team.offline ? 'Lewat fasilitator' : done ? 'Siap' : 'Masih diskusi'}
+            note={votes && !done && !team.offline ? `${team.proposers} dari ${team.members} sudah memilih` : undefined}
+          >
+            {names && (
+              <ol className="tile-options" aria-label={`Pilihan ${team.label}`}>
+                {names.map((name, i) => <li key={name}><span className="slot" aria-hidden="true">{'ABC'[i]}</span>{name}</li>)}
+              </ol>
+            )}
+          </TeamTile>
+        );
+      })}
+    </section>
+  );
+}
+
+const readyText = (view: HostView) => {
+  const done = view.teams.filter(t => t.ready).length;
+  return done === view.teams.length ? 'Semua tim siap.' : `${done} dari ${view.teams.length} tim siap.`;
+};
+
+function RapatStage({ view, now }: { view: HostView; now: () => number }) {
   // Pemula: the class sees every team's three options, so talk can cross tables.
-  const options = (role: Role) => (view.options.mode === 'pemula' && !pengesahan ? view.console?.decisions[role]?.hand.map(c => c.name) : undefined);
-  const status = (team: HostView['teams'][number]) => {
-    if (team.locked) return null; // the stamp says it
-    if (team.offline) return 'Diputuskan fasilitator';
-    if (pengesahan) return 'Menunggu Jubir';
-    return team.ready ? 'Selesai berdiskusi' : `${team.proposers} dari ${team.members} sudah memilih`;
-  };
+  const options = view.options.mode === 'pemula' && view.console ? (role: Role) => view.console!.decisions[role]?.hand.map(c => c.name) : undefined;
+  const question = view.crisis?.question ?? STEP_LABEL.rapat;
   return (
     <>
-      <div className="chapter-hero">
-        {pengesahan ? (
-          <h1 className="chapter-question">{signedCount === view.teams.length ? 'Semua tim sudah sah.' : `${signedCount} dari ${view.teams.length} tim sudah sah.`}</h1>
-        ) : (
-          <>
-            {view.crisis && <p className="chapter-context">{view.crisis.title}</p>}
-            <h1 className="chapter-question">{view.crisis?.question ?? STEP_LABEL.rapat}</h1>
-          </>
-        )}
-        {!options('pemerintah') && <p className="chapter-hint">{hintFor(view)}</p>}
-      </div>
-      {!pengesahan && <ReadyMeter view={view} />}
+      <Hero view={view} now={now} title={question} long={question.length > (options ? 56 : 76)}>{hintFor(view)}</Hero>
+      <p className="sr-only" role="status">{readyText(view)}</p>
+      <TalkingTeams view={view} options={options} votes />
+    </>
+  );
+}
+
+/** Agreed deals as tickets on the table; until the first one, the teams themselves. */
+function LobiStage({ view, now }: { view: HostView; now: () => number }) {
+  return (
+    <>
+      <Hero view={view} now={now} title={view.pacts.length ? 'Meja kesepakatan' : 'Siapa butuh bantuanmu?'}>
+        {view.practice || !view.pacts.length ? hintFor(view) : readyText(view)}
+      </Hero>
+      {view.pacts.length ? <Deals pacts={view.pacts} /> : <TalkingTeams view={view} />}
+    </>
+  );
+}
+
+function PengesahanStage({ view, now }: { view: HostView; now: () => number }) {
+  const signed = view.teams.filter(t => t.locked).length;
+  return (
+    <>
+      <Hero view={view} now={now} title={signed === view.teams.length ? 'Semua tim sudah sah!' : `${signed} dari ${view.teams.length} tim sudah sah`}>{hintFor(view)}</Hero>
       <section className="team-row" aria-label="Tim">
-        {view.teams.map(team => {
-          const done = team.locked || (!pengesahan && team.ready && !team.offline);
-          return (
-            <div key={team.role} className={`team-tile role-card${done ? ' done' : ''}${options(team.role) ? ' with-options' : ''}`} {...roleProps(team.role)}>
-              <Portrait role={team.role} expression={team.locked ? 'senang' : pengesahan && !team.offline ? 'panik' : 'tenang'} fallback={<RoleMark role={team.role} />} />
-              <p className="text-md font-bold">{team.label}</p>
-              {options(team.role) && (
-                <ol className="tile-options" aria-label={`Pilihan ${team.label}`}>
-                  {options(team.role)!.map((name, i) => <li key={name}><span className="slot" aria-hidden="true">{'ABC'[i]}</span>{name}</li>)}
-                </ol>
-              )}
-              {status(team) && <p className="status">{status(team)}</p>}
-              {team.locked && <span className="stamp small" aria-label="Sah">SAH</span>}
-            </div>
-          );
-        })}
+        {view.teams.map(team => (
+          <TeamTile
+            key={team.role} role={team.role} label={team.label} done={team.locked} stamp={team.locked ? 'SAH' : undefined}
+            expression={team.locked ? 'senang' : team.offline ? 'tenang' : 'panik'}
+            status={team.locked ? 'Sudah sah' : team.offline ? 'Lewat fasilitator' : 'Menunggu Jubir'}
+          />
+        ))}
       </section>
     </>
   );
 }
 
-function LobbyTable({ view }: { view: HostView }) {
-  return (
-    <section className="flex flex-col gap-6">
-      <div className="chapter-hero">
-        <h1 className="chapter-question">Meja Kesepakatan</h1>
-        <p className="chapter-hint">{view.pacts.length ? hintFor(view) : 'Belum ada kesepakatan. Datangi tim lain: siapa butuh apa darimu?'}</p>
-      </div>
-      <ReadyMeter view={view} />
-      <ul className="flex max-w-page flex-col gap-3">
-        {view.pacts.map(p => (
-          <m.li
-            key={p.id}
-            className="pact-card"
-            initial={{ opacity: 0, scale: 0.9, y: 16 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            transition={{ duration: DUR.base, ease: EASE.slam }}
-          >
-            <div><RoleName role={p.from} /><p>{p.fromText}</p></div>
-            <span className="handshake" aria-label="bersalaman">⇄</span>
-            <div><RoleName role={p.to} /><p>{p.toText}</p></div>
-          </m.li>
-        ))}
-      </ul>
-    </section>
-  );
+/** "Pemerintah menurunkan pajak" under the label Pemerintah reads "Menurunkan pajak". */
+function withoutName(role: Role, text: string): string {
+  const name = `${ROLE_LABEL[role]} `;
+  return text.startsWith(name) ? text.charAt(name.length).toUpperCase() + text.slice(name.length + 1) : text;
 }
 
-export const REVEAL_LEAD_SECONDS = 3;
+/** Deals between teams, large with faces while there are one or two, then a compact grid. */
+function Deals({ pacts }: { pacts: PactView[] }) {
+  const few = pacts.length <= 2;
+  const size = few ? `few n${pacts.length}` : pacts.length > 4 ? 'many' : '';
+  const half = (role: Role, text: string, kept: boolean | undefined) => ({
+    role, label: ROLE_LABEL[role], text: withoutName(role, text),
+    expression: (kept === false ? 'marah' : 'senang') as Expression,
+    note: kept === undefined ? undefined : kept ? 'Ditepati +1' : 'Dilanggar −1',
+  });
+  return (
+    <ul className={`deals ${size}`}>
+      {pacts.map(p => (
+        <m.li key={p.id} className="pact-card" initial={{ opacity: 0, scale: 0.9, y: 16 }} animate={{ opacity: 1, scale: 1, y: 0 }} transition={{ duration: DUR.base, ease: EASE.slam }}>
+          <Ticket wide compact={!few} torn={!!p.result && !(p.result.keptFrom && p.result.keptTo)}
+            halves={[half(p.from, p.fromText, p.result?.keptFrom), half(p.to, p.toText, p.result?.keptTo)]} />
+        </m.li>
+      ))}
+    </ul>
+  );
+}
 
 /** Counts down whole seconds from `from` to 0, restarting when `key` changes. */
 function useCountdown(from: number, key: unknown): number {
@@ -239,36 +279,50 @@ function useCountdown(from: number, key: unknown): number {
   return left;
 }
 
+type RevealPart = 'tim' | 'sebab' | 'janji' | 'kolaps';
+
 /** Teams one by one (biggest impact last), then every change with its cause, then the pacts. */
 function RevealStage({ reveal }: { reveal: RevealView }) {
   const total = reveal.teams.length + reveal.groups.length + reveal.pacts.length + 1;
-  // A 3-2-1 before the first card; phones count the same lead-in (Phone.tsx REVEAL_LEAD_MS).
+  // A 3-2-1 before the first card; phones keep the same time (reveal.ts).
   const countdown = useCountdown(REVEAL_LEAD_SECONDS, reveal.year);
-  const sequence = useSequence(total, 1500, `${reveal.year}-${countdown === 0}`);
+  const sequence = useSequence(total, REVEAL_STEP_MS, `${reveal.year}-${countdown === 0}`);
   const shown = countdown > 0 ? 0 : sequence;
   const teamsShown = Math.min(shown, reveal.teams.length);
   const groupsShown = Math.max(0, Math.min(shown - reveal.teams.length, reveal.groups.length));
   const pactsShown = Math.max(0, Math.min(shown - reveal.teams.length - reveal.groups.length, reveal.pacts.length));
   const done = shown >= total;
+  const [picked, setPicked] = useState<RevealPart | null>(null);
   // Keyed on the count only: a fresh broadcast of the same reveal must not replay its last sound.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { cueBus.emit(revealCue(reveal, shown)); }, [reveal.year, shown]);
 
-  // The board moves one cause at a time; once everything is shown it settles on the engine's numbers.
+  // The meters move one cause at a time; once everything is shown they settle on the engine's numbers.
   const running = { ...reveal.statsBefore };
-  const lastChanges: Partial<Record<keyof PublicStats, number>> = {};
   for (const group of reveal.groups.slice(0, groupsShown)) {
     for (const c of group.changes) {
-      const stat = c.stat as keyof PublicStats;
+      const stat = c.stat as Indicator;
       running[stat] = Math.max(0, Math.min(10, running[stat] + c.amount));
     }
   }
-  for (const c of reveal.groups[groupsShown - 1]?.changes ?? []) lastChanges[c.stat as keyof PublicStats] = c.amount;
-  const board = groupsShown >= reveal.groups.length ? reveal.statsAfter : running;
+  const lastChanges = Object.fromEntries((reveal.groups[groupsShown - 1]?.changes ?? []).map(c => [c.stat, c.amount])) as Partial<Record<Indicator, number>>;
+  const allCauses = groupsShown >= reveal.groups.length;
+  const stats = allCauses && shown >= reveal.teams.length ? reveal.statsAfter : running;
+  // While one cause is on stage the meters say what it moved; at the end, what the whole year's decisions did.
+  const changes = done ? changesBetween(reveal.statsBefore, reveal.statsAfter) : groupsShown > 0 ? lastChanges : undefined;
 
   const collapsed = done && reveal.collapses.length > 0;
+  // One thing on stage at a time, following the sequence; afterwards the pills go back to any of them.
+  const auto: RevealPart = collapsed ? 'kolaps' : pactsShown > 0 ? 'janji' : groupsShown > 0 ? 'sebab' : 'tim';
+  const at = (done && picked) || auto;
+  const views = [
+    { id: 'tim' as const, label: 'Keputusan tim' },
+    ...(reveal.groups.length ? [{ id: 'sebab' as const, label: 'Penyebab', open: groupsShown > 0 }] : []),
+    ...(reveal.pacts.length ? [{ id: 'janji' as const, label: 'Kesepakatan', open: pactsShown > 0 }] : []),
+    ...(collapsed ? [{ id: 'kolaps' as const, label: 'Kolaps' }] : []),
+  ];
   return (
-    <div className={`chapter chapter-pengungkapan${collapsed ? ' shake' : ''}`}>
+    <>
       {countdown > 0 && (
         <div className="countdown" role="status" aria-live="assertive">
           <m.span key={countdown} initial={{ scale: 2.2, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ duration: 0.45, ease: EASE.slam }}>{countdown}</m.span>
@@ -276,81 +330,76 @@ function RevealStage({ reveal }: { reveal: RevealView }) {
         </div>
       )}
       {collapsed && <div className="red-flash" aria-hidden="true" />}
-      <section className="reveal">
-        <div className="reveal-teams">
-          {reveal.teams.map((team, i) => (
-            <div key={team.role} className={`reveal-card role-card${i < teamsShown ? ' open' : ''}`} {...roleProps(team.role)}>
-              <RoleName role={team.role} />
-              {i < teamsShown ? (
-                <ul className="list mt-2">
-                  {team.lines.map(line => <li key={line} className={line === 'MOGOK' ? 'text-danger' : ''}>{line}</li>)}
-                  {team.cancelled && <li className="text-danger">Kartu dibatalkan</li>}
-                  {team.source === 'suara' && <li className="text-xs text-muted">Diputuskan suara terbanyak</li>}
-                </ul>
-              ) : <p className="mt-2 text-muted">Tertutup</p>}
+      <div className={`chapter chapter-pengungkapan reveal${collapsed ? ' shake' : ''}`}>
+        <h1 className="sr-only">Hasil tahun ini</h1>
+        <ViewPills label="Bagian hasil" views={views} value={at} onPick={id => { if (done) setPicked(id); }} />
+        <div key={at} className="reveal-stage" tabIndex={0} role="region" aria-label={views.find(v => v.id === at)?.label}>
+          {at === 'tim' && (
+            <div className="team-row">
+              {reveal.teams.map((team, i) => <RevealTile key={team.role} team={team} open={i < teamsShown} />)}
             </div>
-          ))}
-        </div>
-        {groupsShown > 0 && (
-          <ol className="causes">
-            {reveal.groups.slice(0, groupsShown).map(group => (
-              <li key={group.cause}>
-                <span className="font-semibold">{group.label}</span>
-                <span className="flex flex-wrap gap-2">
-                  {group.changes.map(c => (
-                    <span key={c.stat} className={`chip-effect ${(c.stat === 'harga' || c.stat === 'keresahan') === c.amount > 0 ? 'bad' : 'good'}`}>
-                      {INDICATOR_LABEL[c.stat as keyof typeof INDICATOR_LABEL]} {signed(c.amount)}
-                    </span>
-                  ))}
-                </span>
-              </li>
-            ))}
-          </ol>
-        )}
-        {pactsShown > 0 && (
-          <ul className="flex flex-col gap-3">
-            {reveal.pacts.slice(0, pactsShown).map(p => {
-              const broken = p.result && (!p.result.keptFrom || !p.result.keptTo);
-              return (
-                <li key={p.id} className={`pact-card${broken ? ' torn' : ' kept'}`}>
-                  <div><RoleName role={p.from} /><p>{p.fromText}</p><p className={p.result?.keptFrom ? 'text-success' : 'text-danger'}>{p.result?.keptFrom ? 'Ditepati +1' : 'Dilanggar −1'}</p></div>
-                  <span className="handshake" aria-hidden="true">{broken ? '✕' : '⇄'}</span>
-                  <div><RoleName role={p.to} /><p>{p.toText}</p><p className={p.result?.keptTo ? 'text-success' : 'text-danger'}>{p.result?.keptTo ? 'Ditepati +1' : 'Dilanggar −1'}</p></div>
+          )}
+          {at === 'sebab' && (
+            <ol className={`causes${reveal.groups.length <= 6 ? ' few' : ''}`}>
+              {reveal.groups.slice(0, groupsShown).map(group => (
+                <li key={group.cause}>
+                  <span>{group.label}</span>
+                  <span className="chips-row">{group.changes.map(c => <EffectChip key={c.stat} stat={c.stat as Indicator} amount={c.amount} />)}</span>
                 </li>
-              );
-            })}
-          </ul>
-        )}
-        {done && reveal.collapses.length > 0 && (
-          <div className="collapse-banner" role="alert">
-            <p className="kicker">{reveal.collapses.length > 1 ? 'Krisis berlapis' : 'Negara kolaps'}</p>
-            {reveal.collapses.map(c => <p key={c} className="collapse-line">{COLLAPSE_LABEL[c]}</p>)}
-          </div>
-        )}
-      </section>
-      <aside><Board stats={board} changes={done ? undefined : lastChanges} /></aside>
+              ))}
+            </ol>
+          )}
+          {at === 'janji' && <Deals pacts={reveal.pacts.slice(0, pactsShown)} />}
+          {at === 'kolaps' && (
+            <div className="collapse-banner" role="alert">
+              <p>{reveal.collapses.length > 1 ? 'Krisis berlapis' : 'Negara kolaps'}</p>
+              {reveal.collapses.map(c => <p key={c} className="collapse-line">{COLLAPSE_LABEL[c]}</p>)}
+            </div>
+          )}
+        </div>
+      </div>
+      <div className="country-meters"><Meters wide stats={stats} changes={changes} /></div>
+    </>
+  );
+}
+
+/** A team's sealed card, then what it decided. The first line is its Kebijakan; the rest is smaller. */
+function RevealTile({ team, open }: { team: RevealView['teams'][number]; open: boolean }) {
+  const label = ROLE_LABEL[team.role];
+  if (!open) return <TeamTile role={team.role} label={label} status="Tertutup" />;
+  const [card, ...rest] = team.lines;
+  return (
+    <div className="reveal-card">
+      <TeamTile role={team.role} label={label} done expression={team.cancelled || rest.includes('Mogok') ? 'marah' : 'senang'}
+        status={team.source === 'suara' ? 'Suara terbanyak' : 'Dibuka'}>
+        <div className="tile-lines">
+          <p>{cardLine(card!)}</p>
+          {(team.cancelled || rest.length > 0) && (
+            <ul>
+              {team.cancelled && <li className="text-danger font-bold">Kartu dibatalkan</li>}
+              {rest.map(line => <li key={line} className={line === 'Mogok' ? 'text-danger font-bold' : ''}>{line}</li>)}
+            </ul>
+          )}
+        </div>
+      </TeamTile>
     </div>
   );
 }
 
-export function GuessScreen({ view, now, send }: { view: HostView; now: () => number; send: Send }) {
+export function GuessScreen({ view, send }: { view: HostView; send: Send }) {
   const done = view.teams.filter(t => t.finalDone).length;
   return (
     <>
-      <TopBar view={view} now={now} send={send} />
-      <div className="chapter">
-        <div className="chapter-hero">
-          <h1 className="chapter-question">Siapa mengejar apa?</h1>
-          <p className="chapter-hint">Jubir menebak agenda rahasia tim lain{view.options.oknum ? ' dan menunjuk Oknum' : ''} di HP. Setiap tebakan benar bernilai +1.{view.options.oknum ? ' Oknum terbongkar jika ditunjuk minimal 3 dari 5 tim.' : ''}</p>
-        </div>
-        <p className="ready-meter" role="status">{done === view.teams.length ? 'Semua tebakan masuk.' : `${done} dari ${view.teams.length} tim sudah menebak`}</p>
+      <TopBar view={view} send={send} />
+      <div className="chapter chapter-tebak">
+        <Hero view={view} title="Siapa mengejar apa?">
+          Jubir menebak agenda rahasia tim lain{view.options.oknum ? ' dan menunjuk Oknum' : ''} di HP. Setiap tebakan benar +1 poin.{view.options.oknum ? ' Oknum terbongkar kalau ditunjuk paling sedikit 3 dari 5 tim.' : ''}
+        </Hero>
+        <p className="chapter-count" role="status">{done === view.teams.length ? 'Semua tebakan masuk.' : `${done} dari ${view.teams.length} tim sudah menebak`}</p>
         <section className="team-row" aria-label="Tim">
           {view.teams.map(team => (
-            <div key={team.role} className={`team-tile role-card${team.finalDone ? ' done' : ''}`} {...roleProps(team.role)}>
-              <RoleMark role={team.role} />
-              <p className="text-md font-bold">{team.label}</p>
-              <p className="status">{team.finalDone ? 'Tebakan terkirim' : team.offline ? 'Lewat konsol fasilitator' : 'Sedang menebak'}</p>
-            </div>
+            <TeamTile key={team.role} role={team.role} label={team.label} done={team.finalDone} expression={team.finalDone ? 'senang' : 'tenang'}
+              status={team.finalDone ? 'Tebakan terkirim' : team.offline ? 'Lewat fasilitator' : 'Sedang menebak'} />
           ))}
         </section>
       </div>
@@ -358,64 +407,77 @@ export function GuessScreen({ view, now, send }: { view: HostView; now: () => nu
   );
 }
 
-/** Ending, Oknum, scores and titles: the first section of the debrief. */
-export function ResultsBody({ view }: { view: HostView }) {
+/**
+ * Ending, Oknum, scores and titles: the first section of the debrief, and the first page of the Edisi
+ * Khusus (`print`). On the projector the score details stay folded, because they name every agenda and
+ * the debrief opens those one by one later.
+ */
+export function ResultsBody({ view, print = false }: { view: HostView; print?: boolean }) {
   const results = view.results!;
   const ranked = [...results.teams].sort((a, b) => b.score - a.score);
   const top = ranked[0]?.score ?? 0;
+  const face = (t: typeof ranked[number]) => endExpression(t, results.ending === 'kolaps', top);
+  const details = <ScoreTable ranked={ranked} face={face} guessed={view.options.mode !== 'pemula'} />;
   return (
-    <section className="results flex flex-col gap-8">
-      {results.ending === 'sejahtera' && <Confetti />}
-      <div className={`card ruled ending ${results.ending}`}>
-        <p className="kicker">Akhir permainan</p>
+    <section className="results">
+      {results.ending === 'sejahtera' && !print && <Confetti />}
+      <div className={`ending ${results.ending}`}>
         <h1>{ENDING_LABEL[results.ending]}</h1>
-        {results.collapses.length ? results.collapses.map(c => <p key={c} className="lead">{COLLAPSE_LABEL[c]}</p>)
-          : <p className="lead">Indeks Negara {results.index} dari 10</p>}
+        {results.collapses.length ? results.collapses.map(c => <p key={c}>{COLLAPSE_LABEL[c]}</p>)
+          : <p>Indeks Negara {results.index} dari 10</p>}
         {results.oknum && (
-          <p className="text-md">
-            Oknum: <RoleName role={results.oknum.role} /> · ditunjuk {results.oknum.votes} tim · {results.oknum.identified ? 'TERBONGKAR' : 'lolos tanpa ketahuan'}
+          <p className="ending-oknum">
+            Oknum: {ROLE_LABEL[results.oknum.role]}. Ditunjuk {results.oknum.votes} tim, {results.oknum.identified ? 'terbongkar!' : 'lolos tanpa ketahuan.'}
           </p>
         )}
       </div>
+      <ol className="score-race" aria-label="Peringkat akhir">
+        {ranked.map((t, i) => (
+          <li key={t.role} {...roleProps(t.role)}>
+            <Portrait role={t.role} expression={face(t)} fallback={<RoleMark role={t.role} />} />
+            <span className="race-name">{ROLE_LABEL[t.role]}</span>
+            <span className="race-track">
+              <m.span className="race-bar" initial={print ? false : { width: 0 }} animate={{ width: `${top > 0 ? Math.max(4, (t.score / top) * 100) : 4}%` }} transition={print ? { duration: 0 } : { delay: 0.4 + (ranked.length - i) * 0.35, duration: DUR.slow, ease: EASE.paper }} />
+            </span>
+            <span className="race-score">{print ? t.score : <AnimatedNumber value={t.score} />}</span>
+          </li>
+        ))}
+      </ol>
       {view.debrief && view.debrief.titles.length > 0 && (
-        <ul className="card-grid">
+        <ul className="titles">
           {view.debrief.titles.map(t => (
-            <li key={t.title} className="card ruled strong">
-              <p className="kicker">{t.title}</p>
-              <p className="text-md"><RoleName role={t.role} /></p>
+            <li key={t.title} className="card" {...roleProps(t.role)}>
+              <h2 className="card-title">{t.title}</h2>
+              <RoleName role={t.role} />
               <p className="text-xs text-muted">{t.reason}</p>
             </li>
           ))}
         </ul>
       )}
-      <ol className="score-race" aria-label="Peringkat akhir">
-        {ranked.map((t, i) => (
-          <li key={t.role} {...roleProps(t.role)}>
-            <span className="race-name"><RoleName role={t.role} /></span>
-            <span className="race-track">
-              <m.span className="race-bar" initial={{ width: 0 }} animate={{ width: `${top > 0 ? Math.max(4, (t.score / top) * 100) : 4}%` }} transition={{ delay: 0.4 + (ranked.length - i) * 0.35, duration: DUR.slow, ease: EASE.paper }} />
-            </span>
-            <span className="race-score"><AnimatedNumber value={t.score} /></span>
-          </li>
-        ))}
-      </ol>
-      <table className="score-table">
-        <thead>
-          <tr><th scope="col">Tim</th><th scope="col">Agenda rahasia</th><th scope="col">Tebakan</th><th scope="col">Kesepakatan</th><th scope="col">Skor</th></tr>
-        </thead>
-        <tbody>
-          {ranked.map(t => (
-            <tr key={t.role}>
-              <th scope="row"><Portrait role={t.role} expression={endExpression(t, results.ending === 'kolaps', top)} className="small" /><RoleName role={t.role} /></th>
-              <td><strong>{t.agendaName}</strong> {t.achieved ? '✓' : '✗'}<br /><span className="text-xs text-muted">{t.agendaDescription}</span></td>
-              <td>{t.correctGuesses} benar</td>
-              <td>{t.pactsKept} ditepati, {t.pactsBroken} dilanggar</td>
-              <td className="score">{t.score}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      {print ? details : <details className="results-details"><summary>Rincian skor dan agenda</summary>{details}</details>}
     </section>
+  );
+}
+
+/** `guessed`: Pemula has no guessing phase, so no column for it. */
+function ScoreTable({ ranked, face, guessed }: { ranked: NonNullable<HostView['results']>['teams']; guessed: boolean; face: (team: NonNullable<HostView['results']>['teams'][number]) => Expression }) {
+  return (
+    <table className="score-table">
+      <thead>
+        <tr><th scope="col">Tim</th><th scope="col">Agenda rahasia</th>{guessed && <th scope="col">Tebakan</th>}<th scope="col">Kesepakatan</th><th scope="col">Skor</th></tr>
+      </thead>
+      <tbody>
+        {ranked.map(t => (
+          <tr key={t.role}>
+            <th scope="row"><Portrait role={t.role} expression={face(t)} className="small" /><RoleName role={t.role} /></th>
+            <td><strong>{t.agendaName}</strong> {t.achieved ? '✓' : '✗'}<br /><span className="text-xs text-muted">{t.agendaDescription}</span></td>
+            {guessed && <td>{t.correctGuesses} benar</td>}
+            <td>{t.pactsKept} ditepati, {t.pactsBroken} dilanggar</td>
+            <td className="score">{t.score}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 

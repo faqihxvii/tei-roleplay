@@ -3,7 +3,6 @@ import { createRoot } from 'react-dom/client';
 import { MotionRoot } from './motion';
 import { Phone } from './Phone';
 import '@fontsource-variable/geist/wght.css';
-import '@fontsource-variable/geist-mono/wght.css';
 import '@fontsource-variable/gelasio/wght.css';
 import '@fontsource-variable/gelasio/wght-italic.css';
 import './styles/index.css';

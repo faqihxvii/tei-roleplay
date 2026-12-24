@@ -2,7 +2,7 @@ import type { HostView } from '../../room/src/views';
 import { CrisisPhoto } from './art';
 import { ResultsBody, TimelineTable } from './MainScreens';
 import { RoleName, TeiLogo } from './shared';
-import { INDICATOR_LABEL, INDICATOR_ORDER } from './text';
+import { cardLine, INDICATOR_LABEL, INDICATOR_ORDER } from './text';
 
 // "Edisi Khusus": every front page of the session plus the results, laid out to print or save as
 // PDF for the class report (GDD, "Busur cerita lima tahun" and "Ekspor sesi").
@@ -21,7 +21,7 @@ export function EdisiKhusus({ view }: { view: HostView }) {
         <h1>Harian TEI</h1>
         <span>Edisi Khusus {history.length} Tahun<br />Ruangan {view.code}</span>
       </header>
-      <ResultsBody view={view} />
+      <ResultsBody view={view} print />
       <section className="edisi-page">
         <h2>Garis waktu negara</h2>
         <TimelineTable timeline={view.results.timeline} />
@@ -45,7 +45,7 @@ export function EdisiKhusus({ view }: { view: HostView }) {
               <h3>Keputusan tim</h3>
               <ul className="mb-3 flex flex-col gap-1.5 text-xs">
                 {year.decisions.map(d => (
-                  <li key={d.role}><RoleName role={d.role} /> {d.lines.join(' · ')}{d.cancelled ? ' (kartu dibatalkan)' : ''}</li>
+                  <li key={d.role}><RoleName role={d.role} /> {d.lines.map(cardLine).join(' · ')}{d.cancelled ? ' (kartu dibatalkan)' : ''}</li>
                 ))}
               </ul>
               {year.pacts.length > 0 && (
