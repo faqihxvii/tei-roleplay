@@ -18,8 +18,28 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PAT
 const errors = [];
 // Settle finite animations (paper, stamp, ink) first so the picture shows the resting layout.
 const settle = page => page.evaluate(() => Promise.all(document.getAnimations().filter(a => a.effect?.getTiming().iterations !== Infinity).map(a => a.finished.catch(() => null))));
+// A laptop's browser bars leave far less height than its screen has, and 4:3 projectors are narrow:
+// everything on the year's screens must still stand above the strip at the foot.
+const WINDOWS = [{ width: 1366, height: 625 }, { width: 1280, height: 585 }, { width: 1024, height: 660 }];
+async function fits(page, name) {
+  const own = page.viewportSize();
+  for (const size of WINDOWS) {
+    await page.setViewportSize(size);
+    await settle(page);
+    const cut = await page.evaluate(() => {
+      const stage = document.querySelector('.chapter');
+      if (!stage) return [];
+      const bottom = stage.getBoundingClientRect().bottom + 2;
+      return [...stage.querySelectorAll('.team-tile, .pact-card, .crisis-narrative, .crisis-chips, .crisis-rule, .bubble, .panel')]
+        .filter(e => e.getBoundingClientRect().bottom > bottom).map(e => e.className || e.tagName);
+    });
+    if (cut.length) errors.push(`${name}: terpotong di ${size.width}x${size.height}: ${cut.slice(0, 3).join(', ')}`);
+  }
+  await page.setViewportSize(own);
+}
 const shot = async (page, name, fullPage = false) => {
   await audit(page, name);
+  if (page === host && /^y\d/.test(name) && !name.includes('console')) await fits(page, name);
   if (!OUT) return;
   await settle(page);
   await page.screenshot({ path: `${OUT}/${name}`, fullPage });
@@ -33,6 +53,8 @@ async function audit(page, name) {
   await page.waitForTimeout(800); // Motion's JS-driven entrances (up to ~0.8 s) are not in getAnimations()
   const wider = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   if (wider > 0) errors.push(`${name}: halaman ${wider}px lebih lebar dari layar`);
+  const dock = await page.evaluate(() => (document.querySelector('.phone-dock')?.offsetHeight ?? 0) / innerHeight);
+  if (dock > 0.35) errors.push(`${name}: tombol bawah menutup ${Math.round(dock * 100)}% layar`);
   const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
   for (const v of violations) {
     const key = `${v.id} ${v.nodes.map(n => n.target.join(' ')).join(', ')}`;
@@ -60,8 +82,8 @@ const code = (await host.textContent('.room-code')).trim();
 const names = ['Ani', 'Budi', 'Citra', 'Dodi'];
 const phones = {};
 for (const name of names) {
-  // The last phone is a small one, where long content has to scroll above the docked buttons.
-  const viewport = name === 'Dodi' ? { width: 360, height: 640 } : { width: 390, height: 844 };
+  // The last phone is a small one with its browser bars showing, where long content has to scroll above the docked buttons.
+  const viewport = name === 'Dodi' ? { width: 360, height: 560 } : { width: 390, height: 844 };
   const ctx = await browser.newContext({ viewport, isMobile: true, hasTouch: true });
   const p = await ctx.newPage();
   p.on('pageerror', e => errors.push(name + ': ' + e.message));

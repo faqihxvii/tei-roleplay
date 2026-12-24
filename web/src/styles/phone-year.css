@@ -62,7 +62,7 @@
 
   /* ---------- small phones ---------- */
   /* Both halves of a deal, and a broken promise, must show without scrolling: words before faces. */
-  @media (max-height: 44rem) {
+  @media (max-height: 47.5rem) {
     .phone-year .phone-main { gap: var(--spacing-3); }
     .phone-year .screen-title:not(.card-name) { font-size: var(--text-display-md); }
     .phone-year .face-card-picture { flex-basis: 4rem; min-height: 4rem; }

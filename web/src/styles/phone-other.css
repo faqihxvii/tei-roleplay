@@ -31,6 +31,16 @@
   .phone-dock { position: sticky; bottom: 0; z-index: 10; display: flex; flex-direction: column; gap: var(--spacing-3); margin-inline: calc(-1 * var(--spacing-1)); padding: var(--spacing-3) var(--spacing-1) calc(var(--spacing-5) + env(safe-area-inset-bottom)); background: var(--phase-bg); }
   /* Few lines fit the window (text enlarged in the browser, a phone on its side): a dock that stayed put would cover the task. */
   @media (max-height: 30rem) { .phone-dock { position: static; } }
+  /* Content that goes on under the dock fades out, so a card never looks sliced or stacked on the buttons. */
+  .phone-dock::before { content: ''; position: absolute; inset: auto 0 100%; height: 1.25rem; background: linear-gradient(to top, var(--phase-bg), transparent); pointer-events: none; }
+  /* Browser bars take a fifth of a phone's height: the frame gives way before the task does. */
+  @media (max-height: 47.5rem) {
+    .phone-head { gap: var(--spacing-1_5); padding: calc(var(--spacing-2) + env(safe-area-inset-top)) 0 var(--spacing-2); }
+    .phone-main { gap: var(--spacing-3); }
+    .phone-dock { padding-block: var(--spacing-1) calc(var(--spacing-3) + env(safe-area-inset-bottom)); }
+    .phone-dock .btn:not(.hold) { min-height: var(--spacing-control); }
+    .screen-title:not(.long, .card-name) { font-size: var(--text-display-md); }
+  }
   .phone-dock > .btn { width: 100%; }
   /* Two actions of equal weight side by side ("Kartu lain", "Pilih ini"). */
   .dock-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--spacing-3); }
@@ -88,7 +98,7 @@
   .answers .tile-title { font-size: var(--text-sm); }
   /* Whose agenda is being guessed: the role's face on its colour, no taller than needed. */
   .guess-face { height: 8rem; overflow: hidden; border: var(--border-strong); border-radius: var(--radius-card); background: var(--role); }
-  @media (max-height: 44rem) { .guess-face { height: 5rem; } }
+  @media (max-height: 47.5rem) { .guess-face { height: 5rem; } }
   .guess-face .portrait { height: 100%; margin-inline: auto; }
   /* Survey scale: five big numbers. */
   .scale-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--spacing-2); }
