@@ -142,7 +142,18 @@ function HostRoom({ code, token, onLost }: { code: string; token: string; onLost
       else setNotice(message.message);
     }
   };
-  const { status, send } = useRoomSocket((): ClientMessage => ({ t: 'host', code, token }), onMessage, true);
+  const { status, send: sendNow } = useRoomSocket((): ClientMessage => ({ t: 'host', code, token }), onMessage, true);
+  // Over the internet the next step takes a moment to appear, and an impatient second press on
+  // "Lanjut" would skip a whole step. One press per step; after 3 seconds without an answer, try again.
+  const moved = useRef({ from: '', at: 0 });
+  const send = (message: ClientMessage) => {
+    if (message.t === 'next' && view) {
+      const from = [view.phase, view.practice, view.year, view.step].join('/');
+      if (moved.current.from === from && Date.now() - moved.current.at < 3000) return;
+      moved.current = { from, at: Date.now() };
+    }
+    sendNow(message);
+  };
   const printing = new URLSearchParams(location.search).get('cetak') === 'edisi';
   // The print tab stays silent; only the projected screen plays sound (GDD, "Audio").
   useHostAudio(view, clock.now, !printing);
