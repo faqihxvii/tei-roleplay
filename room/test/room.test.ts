@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { getAgenda } from '../../engine/src/content/agendas';
 import { canPlay } from '../../engine/src/game';
 import { ROLES, type Decision, type Role } from '../../engine/src/types';
 import { parseClientMessage } from '../src/protocol';
@@ -636,7 +637,14 @@ test('Pemula: phones vote on the three responses, kesepakatan name them, and the
   assert.deepEqual(ctx.viralTargets, []);
   room.propose(pem, { ...neutralDecision('pemerintah'), cardId: ctx.hand[0]!.id } as Decision, T0);
   assert.equal(room.majority('pemerintah').cardId, ctx.hand[0]!.id);
-  room.next(T0); // negosiasi
+  // Year 1 is only choosing: no Negosiasi step, and nothing to negotiate about.
+  assert.equal(playerView(room, pem).negosiasi, false);
+  room.next(T0);
+  assert.equal(room.state.step, 'pengesahan');
+  while (room.year === 1 || playerView(room, pem).step !== 'rapat') room.next(T0);
+  assert.equal(playerView(room, pem).aturanBaru, 'negosiasi');
+  room.next(T0); // negosiasi, from year 2
+  assert.equal(room.state.step, 'lobi');
   const usaha = spokesperson(room, 'pengusaha');
   const lobby = playerView(room, usaha).lobby!;
   assert.ok(lobby.terms.pengusaha.every(t => t.id.startsWith('pilih')), 'only response terms in Pemula');
@@ -655,6 +663,20 @@ test('Pemula: phones vote on the three responses, kesepakatan name them, and the
   assert.equal(room.phase, 'selesai');
   assert.ok(hostView(room).results);
   assert.ok(hostView(room).history!.every(y => y.decisions.every(d => d.lines.length === 1)));
+});
+
+test('Pemula: the mission shows where it stands, promises add up, and points come from the engine', () => {
+  const room = pemulaInRapat();
+  const pem = spokesperson(room, 'pemerintah');
+  const view = playerView(room, pem);
+  assert.ok(view.team!.agenda!.status.length > 5);
+  assert.deepEqual(view.team!.promises, { kept: 0, broken: 0, points: 0 });
+  assert.equal(view.points.agenda, 4);
+  // The next crisis has already hit the engine's board, but the year-end screen must not give it away.
+  while (room.state.step !== 'koran') room.next(T0);
+  const after = playerView(room, pem);
+  const game = room.state.game!;
+  assert.equal(after.team!.agenda!.status, getAgenda(game.agendas.pemerintah).status({ ...game, stats: game.log.at(-1)!.statsAfter }));
 });
 
 // ---------- Linimasa TEI ----------

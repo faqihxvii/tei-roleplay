@@ -1,5 +1,5 @@
 import { agendasForRole } from '../../engine/src/content/agendas';
-import { createGame, resolveYear, validateDecisions } from '../../engine/src/game';
+import { createGame, hasNegosiasi, resolveYear, validateDecisions } from '../../engine/src/game';
 import { TUTORIAL_CRISIS } from '../../engine/src/content/crises';
 import { checkPacts, emptyTally, PACT_TERMS, type PactTally, type PactTermId } from '../../engine/src/pacts';
 import { Rng } from '../../engine/src/rng';
@@ -433,7 +433,7 @@ export class Room {
     } else if (s.phase === 'tahun') {
       switch (s.step) {
         case 'krisis': this.enterStep('rapat', now); break;
-        case 'rapat': this.enterStep('lobi', now); break;
+        case 'rapat': this.enterStep(hasNegosiasi(s.game!) ? 'lobi' : 'pengesahan', now); break;
         case 'lobi':
           for (const pact of this.pactsThisYear()) if (pact.status === 'diajukan') pact.status = 'kedaluwarsa';
           this.enterStep('pengesahan', now);

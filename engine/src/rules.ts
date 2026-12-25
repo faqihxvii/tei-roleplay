@@ -19,4 +19,6 @@ export const RULES = {
   eskalasiKrisisMulaiTahun: 3,
   /** Each of these conditions adds 1 Keresahan at year end. */
   zonaResah: { harga: 6, kerja: 4, kepercayaan: 4 },
+  /** Pemula adds one rule a year: year 1 only choosing, then Negosiasi, then effects that land next year. */
+  pemulaBertahap: { negosiasi: 2, efekTertunda: 3 },
 } as const;

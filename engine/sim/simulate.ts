@@ -1,5 +1,5 @@
 import { getAgenda } from '../src/content/agendas';
-import { createGame, resolveYear } from '../src/game';
+import { createGame, hasNegosiasi, resolveYear } from '../src/game';
 import { Rng } from '../src/rng';
 import { checkPacts, PACT_TERMS, type Pact } from '../src/pacts';
 import { getEnding, isOknumIdentified, type Ending } from '../src/scoring';
@@ -72,7 +72,7 @@ export function simulateMix(mix: Mix, games: number, baseSeed: number, options: 
 
     while (!state.ended) {
       const predictions = respondAll(state, kinds, rng, predictAll(state, kinds, rng));
-      const pacts: Pact[] = options.pacts ? negotiate(state, kinds, rng, predictions, trust) : [];
+      const pacts: Pact[] = options.pacts && hasNegosiasi(state) ? negotiate(state, kinds, rng, predictions, trust) : [];
       const decisions = {} as YearDecisions;
       for (const role of ROLES) {
         const decision = decide(state, role, kinds, rng, predictions, pacts, trust);

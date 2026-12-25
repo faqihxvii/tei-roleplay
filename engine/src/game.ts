@@ -5,7 +5,7 @@ import { Rng } from './rng';
 import { RULES } from './rules';
 import {
   ROLES,
-  type AgendaId, type Collapse, type Delta, type Effects, type GameMode, type GameState, type Lever,
+  type AgendaId, type Collapse, type DelayedEffect, type Delta, type Effects, type GameMode, type GameState, type Lever,
   type PolicyCard, type Role, type Stat, type Stats, type YearDecisions,
 } from './types';
 
@@ -41,6 +41,28 @@ export interface CreateGameOptions {
 }
 
 export const isPemula = (state: GameState) => state.mode === 'pemula';
+
+/** Whether teams negotiate this year: always in Lanjutan, from year 2 in Pemula. */
+export const hasNegosiasi = (state: GameState) => !isPemula(state) || state.year >= RULES.pemulaBertahap.negosiasi;
+
+/** Before Pemula introduces waiting, everything a response does lands in the year it is chosen. */
+const landsAtOnce = (state: GameState) => isPemula(state) && state.year < RULES.pemulaBertahap.efekTertunda;
+
+/** What a card does this year and later, with the crisis rule, austerity and Suara Publik (`viral`) already worked in. */
+export function cardEffects(state: GameState, card: PolicyCard, viral = false): { now: Effects; later: DelayedEffect[] } {
+  const modifier = getCrisis(state.crisisId).modifier;
+  let factor = 1;
+  if (modifier.kind === 'scaleTag' && card.tags.includes(modifier.tag)) factor *= modifier.factor;
+  if (state.austerity && card.tags.includes('belanja')) factor *= 0.5;
+
+  const printed = { ...card.effects };
+  if (viral && printed.kepercayaan) printed.kepercayaan *= 2;
+  const now = { ...scaleEffects(printed, factor) };
+  const later = (card.delayed ?? []).map(d => ({ inYears: d.inYears, effects: scaleEffects(d.effects, factor) }));
+  if (!landsAtOnce(state)) return { now, later };
+  for (const { effects } of later) for (const [stat, amount] of Object.entries(effects)) now[stat as Stat] = (now[stat as Stat] ?? 0) + amount;
+  return { now, later: [] };
+}
 
 export interface ResolveOptions {
   /**
@@ -199,17 +221,10 @@ export function resolveYear(state: GameState, decisions: YearDecisions, options:
     const card = cardOrNull(decisions[role].cardId);
     if (!card || cancelledCards.has(card.id)) continue;
 
-    let factor = 1;
-    if (modifier.kind === 'scaleTag' && card.tags.includes(modifier.tag)) factor *= modifier.factor;
-    if (s.austerity && card.tags.includes('belanja')) factor *= 0.5;
-
-    const effects = { ...card.effects };
-    if (decisions.masyarakat.viral === role && effects.kepercayaan) effects.kepercayaan *= 2;
+    const { now: effects, later } = cardEffects(s, card, decisions.masyarakat.viral === role);
     const cause = `kartu:${card.id}`;
-    add(effects, cause, factor);
-    for (const delayed of card.delayed ?? []) {
-      s.pipeline.push({ dueYear: s.year + delayed.inYears, effects: scaleEffects(delayed.effects, factor), cause });
-    }
+    add(effects, cause);
+    for (const delayed of later) s.pipeline.push({ dueYear: s.year + delayed.inYears, effects: delayed.effects, cause });
 
     if (card.tags.includes('infrastruktur')) s.counters.infrastruktur++;
     if (card.tags.includes('investasi')) s.counters.investasi++;

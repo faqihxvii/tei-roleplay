@@ -1,10 +1,12 @@
 import { agendasForRole, getAgenda } from '../../engine/src/content/agendas';
 import { getCrisis } from '../../engine/src/content/crises';
+import { plainName } from '../../engine/src/content/plain';
 import { getCard } from '../../engine/src/content/policies';
 import { ROLE_LABEL } from '../../engine/src/content/roles';
-import { applyDeltas, canBelanja, canMogok, canPlay, INITIAL_STATS, isLeverFrozen, isPemula } from '../../engine/src/game';
+import { applyDeltas, canBelanja, canMogok, canPlay, cardEffects, INITIAL_STATS, isLeverFrozen, isPemula } from '../../engine/src/game';
 import { PACT_TERMS, pactTermText, SUGGESTED_DEALS, termsForRole, type PactTermId } from '../../engine/src/pacts';
-import { getEnding, indexNegara, type Ending } from '../../engine/src/scoring';
+import { RULES } from '../../engine/src/rules';
+import { getEnding, indexNegara, SCORE, type Ending } from '../../engine/src/scoring';
 import { INDICATORS, ROLES, type Collapse, type Decision, type Delta, type Effects, type GameMode, type GameState, type Indicator, type Lever, type Role, type Stat, type Stats } from '../../engine/src/types';
 import { debriefView, history, type DebriefView, type YearHistory } from './debrief';
 import type { FrontPage } from './koran';
@@ -69,6 +71,7 @@ export interface RevealView {
 
 export interface EffectView {
   stat: Stat;
+  amount: number;
   label: string;
   arrows: string;
   up: boolean;
@@ -79,6 +82,8 @@ export interface EffectView {
 export interface CardView {
   id: string;
   name: string;
+  /** Pemula: what the choice literally does; the satirical name is told at the reveal. */
+  plain: string;
   description: string;
   effects: EffectView[];
   delayed: EffectView[];
@@ -147,6 +152,12 @@ interface Common extends Clock {
     opening: { stat: Stat; amount: number }[];
     statsBefore: PublicStats;
   } | null;
+  /** Whether this year has a Negosiasi step (Pemula: from year 2). */
+  negosiasi: boolean;
+  /** Pemula: the one rule that starts this year, introduced when it first matters. */
+  aturanBaru: 'negosiasi' | 'efekTertunda' | null;
+  /** What each thing is worth, so every screen quotes the same points as the engine. */
+  points: typeof SCORE;
   /** Year 0: a guided practice whose results are thrown away. */
   practice: boolean;
   /** Year 5 opens with Kepercayaan read out as an election poll (GDD, "Busur cerita lima tahun"). */
@@ -206,7 +217,9 @@ export interface PlayerView extends Common {
     label: string;
     members: string[];
     spokesperson: string | null;
-    agenda: { name: string; description: string } | null;
+    agenda: { name: string; description: string; status: string } | null;
+    /** Kesepakatan so far, in points: the only score known before the end. */
+    promises: { kept: number; broken: number; points: number };
     resource: { stat: Stat; label: string; value: number; change: number | null } | null;
   } | null;
   decision: (DecisionContext & { myProposal: Decision | null }) | null;
@@ -239,22 +252,26 @@ const publicStats = (stats: Stats, bunga: number): PublicStats => {
 function effectViews(effects: Effects): EffectView[] {
   return (Object.entries(effects) as [Stat, number][])
     .filter(([, n]) => n)
-    .map(([stat, n]) => ({ stat, label: STAT_NAME[stat], arrows: (n > 0 ? '▲' : '▼').repeat(Math.min(3, Math.abs(n))), up: n > 0, good: (stat === 'harga' || stat === 'keresahan') ? n < 0 : n > 0 }));
+    .map(([stat, n]) => ({ stat, amount: n, label: STAT_NAME[stat], arrows: (n > 0 ? '▲' : '▼').repeat(Math.min(3, Math.abs(n))), up: n > 0, good: (stat === 'harga' || stat === 'keresahan') ? n < 0 : n > 0 }));
 }
 
 function cardView(game: GameState, role: Role, id: string): CardView {
   const card = getCard(id);
   const modifier = getCrisis(game.crisisId).modifier;
   const notes: string[] = [];
-  if (modifier.kind === 'scaleTag' && card.tags.includes(modifier.tag)) notes.push(`×${modifier.factor} tahun ini karena krisis`);
-  if (game.austerity && card.tags.includes('belanja')) notes.push('Setengah efek: Kas sedang dihemat');
+  // Pemula shows the finished sum; Lanjutan prints the card and says what changes it.
+  const pemula = isPemula(game);
+  const { now, later } = pemula ? cardEffects(game, card) : { now: card.effects, later: card.delayed ?? [] };
+  if (!pemula && modifier.kind === 'scaleTag' && card.tags.includes(modifier.tag)) notes.push(`×${modifier.factor} tahun ini karena krisis`);
+  if (!pemula && game.austerity && card.tags.includes('belanja')) notes.push('Setengah efek: Kas sedang dihemat');
   const requires = Object.entries(card.requires ?? {}).map(([stat, min]) => `Butuh ${STAT_NAME[stat as Stat]} ≥ ${min}`).join(', ');
   return {
     id,
     name: card.name,
+    plain: plainName(id) ?? card.name,
     description: card.description,
-    effects: effectViews(card.effects),
-    delayed: (card.delayed ?? []).flatMap(d => effectViews(d.effects)),
+    effects: effectViews(now),
+    delayed: later.flatMap(d => effectViews(d.effects)),
     playable: canPlay(game, role, id),
     requires: requires || null,
     note: notes.join('. ') || null,
@@ -389,12 +406,16 @@ function common(room: Room): Common {
 
   // The practice country is shown as year 0; internally it is its own year 1.
   const year = room.inPractice ? 0 : room.year;
+  const pemula = s.options.mode === 'pemula';
   return {
     code: s.code,
     phase: s.phase,
     step: s.step,
     year,
     maxYears: game?.maxYears ?? 5,
+    negosiasi: !pemula || year >= RULES.pemulaBertahap.negosiasi,
+    aturanBaru: !pemula ? null : year === RULES.pemulaBertahap.negosiasi ? 'negosiasi' : year === RULES.pemulaBertahap.efekTertunda ? 'efekTertunda' : null,
+    points: SCORE,
     practice: room.inPractice,
     options: { ...s.options },
     tempo: s.tempo,
@@ -518,11 +539,12 @@ export function playerView(room: Room, playerId: string, cache: ViewCache = newV
   if (role) {
     const agendaId = game && s.phase !== 'gabung' ? game.agendas[role] : null;
     const agenda = agendaId ? getAgenda(agendaId) : null;
+    const resolvedView = s.step === 'pengungkapan' || s.step === 'koran' || s.phase === 'tebak' || s.phase === 'selesai';
+    const tally = room.pactTally()[role];
     const resourceStat = OWN_RESOURCE[role];
     let resource: NonNullable<PlayerView['team']>['resource'] = null;
     if (resourceStat && game) {
       const last = game.log.at(-1);
-      const resolvedView = s.step === 'pengungkapan' || s.step === 'koran' || s.phase === 'tebak' || s.phase === 'selesai';
       const value = resolvedView && last ? last.statsAfter[resourceStat] : game.stats[resourceStat];
       // Counted like the board in the reveal: from what the crisis left, which is what the phone showed until now.
       const change = resolvedView && s.phase === 'tahun' && last
@@ -534,7 +556,8 @@ export function playerView(room: Room, playerId: string, cache: ViewCache = newV
       label: ROLE_LABEL[role],
       members: room.members(role).map(p => p.nickname),
       spokesperson: spokesperson?.nickname ?? null,
-      agenda: agenda ? { name: agenda.name, description: agenda.description } : null,
+      agenda: agenda && game ? { name: agenda.name, description: agenda.description, status: agenda.status(resolvedView && game.log.length ? { ...game, stats: game.log.at(-1)!.statsAfter } : game) } : null,
+      promises: { ...tally, points: tally.kept * SCORE.pactKept + tally.broken * SCORE.pactBroken },
       resource,
     };
   }
