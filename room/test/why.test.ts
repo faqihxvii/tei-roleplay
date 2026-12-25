@@ -24,7 +24,7 @@ test('a line names the meters one choice moved, biggest first, and the team behi
     { good: true, changes: [{ stat: 'keresahan', amount: -3 }, { stat: 'harga', amount: -2 }], cause: 'Pemerintah: subsidi cabai', roles: ['pemerintah'] },
     { good: false, changes: [{ stat: 'kas', amount: -2 }], cause: 'Pemerintah: subsidi cabai', roles: ['pemerintah'] },
   ]);
-  assert.deepEqual(notes, {});
+  assert.deepEqual(notes, { harga: 'Pemerintah', kas: 'Pemerintah', keresahan: 'Pemerintah' });
 });
 
 test('two teams share the line when neither did more than half, and one that did more takes it', () => {
@@ -34,6 +34,14 @@ test('two teams share the line when neither did more than half, and one that did
   assert.deepEqual([shared.cause, shared.roles], ['Bank Sentral dan Pengusaha', ['bankSentral', 'pengusaha']]);
   const single = year([{ stat: 'harga', amount: -1, cause: a }, { stat: 'harga', amount: -2, cause: b }, { stat: 'harga', amount: 1, cause: 'krisis:c_cabai' }]).lines[0]!;
   assert.equal(single.cause, 'Pengusaha: jual sambal murah');
+});
+
+test('a third team is not left out, and a level meter says who pulled against whom', () => {
+  const by = (role: typeof ROLES[number]) => `kartu:${id(role, 'A')}`;
+  const up = (...roles: typeof ROLES[number][]) => roles.map(role => ({ stat: 'kerja' as const, amount: 1, cause: by(role) }));
+  assert.equal(year(up('bankSentral', 'pengusaha', 'buruh')).notes.kerja, 'Bank Sentral, Pengusaha, dan lainnya');
+  const level = year([...up('masyarakat'), { stat: 'kerja', amount: -1, cause: by('buruh') }]);
+  assert.deepEqual([level.lines, level.notes], [[], { kerja: 'Masyarakat menaikkan, Serikat Buruh menurunkan' }]);
 });
 
 test('last year\'s choices, the crisis and the country\'s own rules are named in plain words', () => {
@@ -52,7 +60,7 @@ test('a bribe that worked reads as Pengusaha\'s own choice, and one that failed 
   assert.equal(year([{ stat: 'kepercayaan', amount: -2, cause: 'lobi:terbongkar' }], decisions).lines[0]!.cause, 'Suap Pengusaha terbongkar');
 });
 
-test('danger is told first, three lines at most, and the rest becomes a note', () => {
+test('danger is told first, three lines at most, and every meter keeps a note', () => {
   const role = (r: typeof ROLES[number]) => `kartu:${id(r, 'A')}`;
   const { lines, notes } = year([
     { stat: 'harga', amount: 1, cause: role('buruh') }, // 6: into danger with the smallest step
@@ -62,7 +70,7 @@ test('danger is told first, three lines at most, and the rest becomes a note', (
   ]);
   assert.equal(lines.length, MAX_WHY_LINES);
   assert.equal(lines[0]!.changes[0]!.stat, 'harga');
-  assert.deepEqual(notes, { kepercayaan: 'Masyarakat' });
+  assert.deepEqual(notes, { harga: 'Serikat Buruh', kerja: 'Pemerintah', kas: 'Bank Sentral', kepercayaan: 'Masyarakat' });
 });
 
 test('in whole games every moved meter is explained once, in the direction it moved', () => {
@@ -76,8 +84,11 @@ test('in whole games every moved meter is explained once, in the direction it mo
       const log = game.log.at(-1)!;
       const { lines, notes } = yearWhy(log, before);
       const moved = INDICATORS.filter(stat => log.statsAfter[stat] !== before[stat]);
-      const told = [...lines.flatMap(l => l.changes.map(c => c.stat)), ...Object.keys(notes)];
-      assert.deepEqual([...told].sort(), [...moved].sort(), `seed ${seed}, year ${log.year}`);
+      for (const stat of moved) assert.ok(notes[stat], `seed ${seed}, year ${log.year}, ${stat}`);
+      // A level meter speaks only when it was pushed both ways.
+      for (const stat of INDICATORS) if (!moved.includes(stat) && notes[stat]) assert.match(notes[stat], / menaikkan(, | lalu ).+menurunkan$|menaikkan lalu menurunkan$/);
+      const told = lines.flatMap(l => l.changes.map(c => c.stat));
+      assert.ok(told.length === new Set(told).size && told.every(stat => moved.includes(stat)), `seed ${seed}, year ${log.year}`);
       for (const { cause, changes } of lines) {
         assert.doesNotMatch(cause, /undefined|:\s*$|kartu:|sistem:|jalur:/);
         for (const c of changes) assert.equal(c.amount, log.statsAfter[c.stat] - before[c.stat]);

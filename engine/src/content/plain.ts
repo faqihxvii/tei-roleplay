@@ -143,7 +143,7 @@ const BY_CRISIS: Record<string, Record<TeamCode, Row>> = {
     Msy: ['Pindah naik bus', 'Beri pengemudi tip', 'Sebar foto struk mahal'],
   },
   bursa: {
-    Pem: ['Tambah dana ke bursa', 'Perbaiki aturan saham', 'Suruh pejabat beli saham'],
+    Pem: ['Tambah dana pasar saham', 'Perbaiki aturan saham', 'Suruh pejabat beli saham'],
     Bsn: ['Jual cadangan dolar', 'Naikkan bunga', 'Bilang ekonomi kuat'],
     Ush: ['Beli saham sendiri', 'Jual saham ke publik', 'Simpan uang dalam dolar'],
     Brh: ['Lindungi dana pensiun', 'Tuntut upah naik', 'Demo di gedung bursa'],

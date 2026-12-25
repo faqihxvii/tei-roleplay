@@ -4,12 +4,13 @@ import type { PublicStats } from '../../room/src/views';
 import { INDICATOR_LABEL, INDICATOR_ORDER, signed, ZONES } from './text';
 
 // Five small multiples, one per indicator, on the same 0–10 scale. One ink colour: the panel
-// title carries identity, so nothing depends on telling colours apart. Points are buttons:
+// title carries identity, so nothing depends on telling colours apart. Instead of axes, the first and
+// last value stand large at the ends of the line, to be read from the back row. Points are buttons:
 // tapping one picks that year as the turning point to trace.
 
 const W = 280;
 const H = 160;
-const PAD = { left: 26, right: 30, top: 12, bottom: 24 };
+const PAD = { left: 40, right: 42, top: 14, bottom: 34 };
 
 interface Props {
   timeline: { year: number; stats: PublicStats }[];
@@ -56,13 +57,10 @@ function Panel({ stat, timeline, focus, onPick }: Omit<Props, 'children'> & { st
           </defs>
           <rect x={PAD.left} y={dangerTop} width={W - PAD.left - PAD.right} height={dangerBottom - dangerTop} fill={`url(#hatch-${stat})`} />
           {[0, 5, 10].map(v => (
-            <g key={v}>
-              <line x1={PAD.left} x2={W - PAD.right} y1={y(v)} y2={y(v)} className="grid" />
-              <text x={PAD.left - 6} y={y(v) + 4} className="tick" textAnchor="end">{v}</text>
-            </g>
+            <line key={v} x1={PAD.left} x2={W - PAD.right} y1={y(v)} y2={y(v)} className="grid" />
           ))}
-          {points.map(p => (
-            <text key={p.i} x={x(p.i)} y={H - 6} className="tick" textAnchor="middle">{p.year === 0 ? 'Awal' : p.year}</text>
+          {[points[0]!, last].map(p => (
+            <text key={p.i} x={x(p.i)} y={H - 6} className="tick" textAnchor="middle">{p.year === 0 ? 'Awal' : `Tahun ${p.year}`}</text>
           ))}
           {hovered && <line x1={x(hovered.i)} x2={x(hovered.i)} y1={PAD.top} y2={H - PAD.bottom} className="crosshair" />}
           <path d={path} className="series" />
@@ -70,7 +68,8 @@ function Panel({ stat, timeline, focus, onPick }: Omit<Props, 'children'> & { st
             const focused = focus?.stat === stat && focus.year === p.year;
             return <circle key={p.i} cx={x(p.i)} cy={y(p.value)} r={focused ? 6 : 4} className={`dot${focused ? ' focused' : ''}`} />;
           })}
-          <text x={x(last.i) + 8} y={y(last.value) + 4} className="end-label">{last.value}</text>
+          <text x={PAD.left - 10} y={y(points[0]!.value) + 9} className="end-label" textAnchor="end">{points[0]!.value}</text>
+          <text x={x(last.i) + 10} y={y(last.value) + 9} className="end-label">{last.value}</text>
           {points.map(p => p.year > 0 && (
             <circle
               key={`hit-${p.i}`}

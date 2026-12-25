@@ -11,13 +11,15 @@ import { ViewPills } from './ViewPills';
 type Side = 'warga' | 'ramai' | 'perjalanan';
 
 /** The front page, and beside it what residents say, what else is trending, or the growth chart. */
-export function LinimasaStage({ page, growth }: { page: FrontPage; growth: { year: number; stats: PublicStats }[] | null }) {
+export function LinimasaStage({ page, growth, few = false }: { page: FrontPage; growth: { year: number; stats: PublicStats }[] | null; /** Pemula: two comments, so the news and the causes below keep their room. */ few?: boolean }) {
   const [side, setSide] = useState<Side>('warga');
   const posts = postsOf(page);
   const lead = posts[0]!;
-  const residents = posts.filter(p => p.replyTo === lead.id);
+  const residents = posts.filter(p => p.replyTo === lead.id).slice(0, few ? 2 : undefined);
   // Left to the phones: the yearly recap, whose numbers the meters already show, and the advert.
   const others = posts.filter(p => p !== lead && p.replyTo !== lead.id && !p.promoted && !p.id.endsWith('-data'));
+  // Two, so the hashtags under them are never cut off.
+  const ramai = others.slice(0, 2);
   const hasGrowth = !!growth && growth.length > 1;
   const views = [
     { id: 'warga' as const, label: 'Kata warga' },
@@ -33,8 +35,8 @@ export function LinimasaStage({ page, growth }: { page: FrontPage; growth: { yea
           <div className="growth"><TimelineChart timeline={growth} focus={null} /></div>
         ) : (
           <div key={side} className="linimasa-posts">
-            {(side === 'warga' ? residents : others).map((p, i) => <PostBubble key={p.id} post={p} index={i} stats={false} />)}
-            {side === 'ramai' && !!page.trending?.length && <p className="trending">{page.trending.map(tag => <span key={tag}>#{tag}</span>)}</p>}
+            {(side === 'warga' ? residents : ramai).map((p, i) => <PostBubble key={p.id} post={p} index={i} stats={false} />)}
+            {side === 'ramai' && !!page.trending?.length && <p className="trending">{page.trending.slice(0, 2).map(tag => <span key={tag}>#{tag}</span>)}</p>}
           </div>
         )}
       </div>

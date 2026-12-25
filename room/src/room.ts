@@ -483,8 +483,9 @@ export class Room {
     s.phase = 'tahun';
     if (practice) {
       s.practice = { game: s.game!, pacts: s.pacts, years: s.years, usedVariants: s.usedVariants };
-      // A throwaway country with the same starting board and a mild, rule-free crisis.
-      s.game = createGame({ seed: (s.seed ^ 0x5eed) >>> 0, firstCrisis: TUTORIAL_CRISIS.id, mode: s.options.mode, crisisPack: s.options.crisisPack });
+      // A throwaway country with the same starting board and a mild, rule-free crisis. Teams keep the
+      // missions they read in the briefing; the practice gets its own copy of the list.
+      s.game = createGame({ seed: (s.seed ^ 0x5eed) >>> 0, agendas: { ...s.game!.agendas }, firstCrisis: TUTORIAL_CRISIS.id, mode: s.options.mode, crisisPack: s.options.crisisPack });
       s.pacts = [];
       s.years = [];
       s.usedVariants = [...s.usedVariants];

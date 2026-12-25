@@ -85,7 +85,7 @@ Tabel ini menjelaskan Lanjutan. Yang berbeda di Pemula ada di bawahnya.
 | Hasil | tanpa timer | Hitung mundur 3-2-1, lalu keputusan dibuka satu per satu (dampak terbesar terakhir), lalu setiap perubahan indikator dengan penyebabnya, lalu kesepakatan ditepati atau robek. HP baru menampilkan keputusan tim sendiri saat layar utama sampai di tim itu. |
 | Linimasa | tanpa timer | Kartu besar Harian TEI dengan headline dan foto krisis, komentar warga, pejabat parodi, dan buzzer sebagai gelembung, lalu kelima indikator dengan perubahannya tahun itu. Layar utama juga punya tab tagar yang sedang ramai dan grafik perjalanan negara. HP menampilkan berita yang sama, nasib janji tim, dan tombol suka. |
 
-**Di Pemula**, tujuan permainan ("Jaga negara sampai tahun 5. Poin terbanyak menang.") selalu tampil di HP dan layar utama. HP juga menunjukkan poin kalau permainan selesai sekarang: misi, negara, dan janji. Langkahnya:
+**Di Pemula**, tujuan permainan ("Jaga negara sampai tahun 5. Poin terbanyak menang.") selalu tampil di HP dan layar utama. HP juga menunjukkan perkiraan poin akhir, yaitu poin kalau permainan selesai sekarang: misi, negara, dan janji. Langkahnya:
 
 | Fase | Yang berbeda di Pemula |
 | --- | --- |
@@ -95,6 +95,7 @@ Tabel ini menjelaskan Lanjutan. Yang berbeda di Pemula ada di bawahnya.
 | Negosiasi | Mulai tahun 2. Tawaran berbunyi "Mereka pilih" dan "Kamu pilih", masing-masing dengan akibatnya. |
 | Pengesahan | Sama, tanpa pilihan kebijakan lain. Di tahun 1 fase ini langsung mengikuti Rapat tim. |
 | Hasil | Layar utama membuka pilihan tiap tim beserta leluconnya, lalu penyebab, janji, dan "Kenapa berubah?". HP menampilkan hasil tim sendiri, "Kata warga", janji, misi, dan kelima indikator. |
+| Linimasa | Hanya berita dan tiga komentar di HP; keadaan negara dan penyebabnya ada di layar utama, tanpa grafik perjalanan. |
 
 Hanya tiga fase bicara yang berwaktu. Fase tanpa timer (juga briefing peran dan tebak agenda) menunggu fasilitator menekan **Lanjut →** di kanan atas layar utama atau di konsol.
 

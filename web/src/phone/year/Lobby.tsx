@@ -5,9 +5,9 @@ import type { Role } from '../../../../engine/src/types';
 import type { PactView, PlayerView } from '../../../../room/src/views';
 import { Portrait } from '../../art';
 import { SlideIn } from '../../motion';
-import { dealSides, ownPromises } from '../../promises';
+import { clashWith, dealSides, ownPromises, promisedCard, promisePoints } from '../../promises';
 import { FaceCard, OptionTile, RoleMark, roleProps, Ticket } from '../../shared';
-import { goodAndBad } from '../../plain/words';
+import { Effects } from '../../plain/Effects';
 import { Screen } from '../Screen';
 import { Stepper } from '../Stepper';
 import type { Send } from '../types';
@@ -102,6 +102,7 @@ export function IncomingScreen({ view, send, draft, onDraft, pact }: LobbyProps 
   const later = () => onDraft({ later: [...draft.later, pact.id] });
   const pemula = view.options.mode === 'pemula';
   const terms = termsOf(pact, role);
+  const clash = pemula ? clashWith(view.pacts, role, terms.mine) : null;
   const breaks = !!view.decision?.proposers && ownPromises([{ ...pact, status: 'disepakati' }], view.decision.locked?.decision ?? view.decision.majority).some(p => !p.holds);
   return (
     <Screen
@@ -112,7 +113,7 @@ export function IncomingScreen({ view, send, draft, onDraft, pact }: LobbyProps 
           {!pemula && <p className="dock-note">{RULE}</p>}
           <div className="dock-pair">
             <button type="button" className="btn" disabled={!armed} onClick={() => answer(false)}><AnswerWords word="Tolak" note={pemula && 'bebas pilih'} /></button>
-            <button type="button" className="btn primary" disabled={!armed} onClick={() => answer(true)}><AnswerWords word="Setuju" note={pemula && `ditepati: +${view.points.pactKept}`} /></button>
+            <button type="button" className="btn primary" disabled={!armed} onClick={() => answer(true)}><AnswerWords word="Setuju" note={pemula && (clash ? 'ingkar janji lain' : breaks ? 'harus ganti pilihan' : `ditepati: +${view.points.pactKept}`)} /></button>
           </div>
           <button type="button" className="btn small" onClick={later}>Jawab nanti</button>
         </>
@@ -128,7 +129,8 @@ export function IncomingScreen({ view, send, draft, onDraft, pact }: LobbyProps 
           ? <><PromiseRule view={view} /><PlainDeal view={view} partner={partner} {...terms} /></>
           : <DealTicket partner={partner} role={role} get={get} give={give} />}
       </SlideIn>
-      {breaks && <p className="card-warning text-center">Pilihan timmu sekarang belum menepati janji ini.</p>}
+      {/* In Pemula the Jubir reads it on the button itself. */}
+      {(breaks || clash) && !(pemula && jubir) && <p className="card-warning text-center">{clash ? `Bentrok dengan janji ke ${ROLE_LABEL[clash]}.` : 'Pilihan timmu sekarang belum menepati janji ini.'}</p>}
       {others > 0 && <p className="dock-note">{others} tawaran lain menunggu.</p>}
     </Screen>
   );
@@ -139,7 +141,10 @@ function AnswerWords({ word, note }: { word: string; note: string | false }) {
   return note ? <span className="answer-words">{word}<small>{note}</small></span> : word;
 }
 
-export function LobbyScreen(props: LobbyProps & { onPolicy: () => void }) {
+/** Ways from the table to the team's own choice: open the choices, or take the promised one at once. */
+interface TableProps { onPolicy: () => void; onPromised: (cardId: string) => void }
+
+export function LobbyScreen(props: LobbyProps & TableProps) {
   const { view, draft } = props;
   const jubir = view.me.isSpokesperson;
   if (jubir && view.lobby && draft.to && draft.page === 'siap') return <><OfferAlert {...props} /><ReadyMade {...props} to={draft.to} /></>;
@@ -150,21 +155,30 @@ export function LobbyScreen(props: LobbyProps & { onPolicy: () => void }) {
 }
 
 /** Who to deal with, what stands so far, and the team's own policy. */
-function TableScreen({ view, send, draft, onDraft, onPolicy }: LobbyProps & { onPolicy: () => void }) {
+function TableScreen({ view, send, draft, onDraft, onPolicy, onPromised }: LobbyProps & TableProps) {
   const role = view.team!.role;
   const lobby = view.lobby;
   const jubir = view.me.isSpokesperson;
   const table = tableOf(view.pacts, role, lobby?.maxPacts);
   const waiting = table.incoming.length;
   const pemula = view.options.mode === 'pemula';
-  const title = !jubir ? 'Bantu Jubir menawar' : !lobby ? 'Bicara dengan tim lain' : table.full ? 'Janji timmu sudah penuh' : 'Mau barter dengan siapa?';
+  const title = !jubir ? 'Bantu Jubir menawar' : !lobby ? 'Bicara dengan tim lain' : table.full ? 'Janji timmu sudah penuh' : pemula ? 'Saling janji dengan siapa?' : 'Mau barter dengan siapa?';
+  // This player's own vote, or the empty one of someone who has not chosen yet.
+  const ctx = view.decision!;
+  const promised = pemula && !ctx.locked ? promisedCard(view, ctx.myProposal ?? { ...ctx.majority, cardId: null }) : null;
+  const breaks = pemula && !ctx.locked && ownPromises(view.pacts, ctx.majority).some(p => !p.holds);
   const start = (to: Role) => {
     const hasDeals = lobby!.suggestions.some(s => s.to === to);
     // Coming back to the same partner finds the draft as it was.
     onDraft({ page: hasDeals ? 'siap' : 'sendiri', to, ...(to === draft.to ? {} : { index: 0, mine: '', theirs: '' }) });
   };
   return (
-    <Screen title={title} action={<ReadyDock view={view} send={send} />}>
+    <Screen title={title} action={(
+      <>
+        {promised && <button type="button" className="btn primary" onClick={() => onPromised(promised)}>{ctx.myProposal ? 'Tepati janji: ganti pilihan' : 'Pilih yang dijanjikan'}</button>}
+        <ReadyDock view={view} send={send} unsettled={!!promised || breaks || (pemula && jubir && !!lobby && !table.rows.length)} />
+      </>
+    )}>
       {pemula && !table.rows.length && <PromiseRule view={view} />}
       {waiting > 0 && (
         <div className="callout offer-alert" role="status">
@@ -236,6 +250,9 @@ function PolicyLine({ view, onPolicy }: { view: PlayerView; onPolicy: () => void
   const broken = ownPromises(view.pacts, decision).filter(p => !p.holds);
   const mine = ctx.myProposal;
   const pemula = ctx.mode === 'pemula';
+  const role = view.team!.role;
+  // Two promises of different choices: one is broken whatever the team does.
+  const clash = pemula && view.pacts.some(p => p.status === 'disepakati' && (p.from === role || p.to === role) && clashWith(view.pacts, role, termsOf(p, role).mine));
   return (
     <section className="card">
       <div className="flex flex-wrap items-center gap-3">
@@ -245,7 +262,7 @@ function PolicyLine({ view, onPolicy }: { view: PlayerView; onPolicy: () => void
         </div>
         {!ctx.locked && <button type="button" className="btn small" aria-label={mine ? 'Ganti pilihanku' : pemula ? 'Pilih satu' : 'Pilih kebijakan'} onClick={onPolicy}>{mine ? 'Ganti' : 'Pilih'}</button>}
       </div>
-      {broken.map(p => <p key={p.pact.id} className="card-warning">{pemula ? `Ingkar janji ke ${ROLE_LABEL[p.partner]}: ${view.points.pactBroken} poin`.replace('-', '−') : `Pilihan ini mengingkari janji ke ${ROLE_LABEL[p.partner]}: ${p.give}`}.</p>)}
+      {broken.map(p => <p key={p.pact.id} className="card-warning">{pemula ? `${clash ? 'Janjimu bentrok, ingkar' : 'Ingkar janji'} ke ${ROLE_LABEL[p.partner]}: ${promisePoints(view, false)}` : `Pilihan ini mengingkari janji ke ${ROLE_LABEL[p.partner]}: ${p.give}`}.</p>)}
     </section>
   );
 }
@@ -297,8 +314,7 @@ function ReadyMade({ view, send, draft, onDraft, to }: LobbyProps & { to: Role }
 function termNote(view: PlayerView, term: string): ReactNode {
   const choice = view.lobby!.choices[term];
   if (!choice) return undefined;
-  const { good, bad } = goodAndBad([...choice.effects, ...choice.delayed], view.team!.role);
-  return <>{good && <span className="block">Baik: {good}</span>}{bad && <span className="block">Buruk: {bad}</span>}</>;
+  return <Effects now={choice.effects} later={choice.delayed} gamble={choice.gamble} role={view.team!.role} lastYear={view.year === view.maxYears} />;
 }
 
 /** A deal of the team's own: our promise, then theirs. */
@@ -306,6 +322,7 @@ function OwnDeal({ view, send, draft, onDraft, to }: LobbyProps & { to: Role }) 
   const lobby = view.lobby!;
   const role = view.team!.role;
   const blocked = draft.mine && draft.theirs ? blockedReason(view, draft.mine, draft.theirs) : null;
+  const clash = view.options.mode === 'pemula' && draft.mine ? clashWith(view.pacts, role, draft.mine) : null;
   const terms = (of: Role, field: 'mine' | 'theirs') => (
     <fieldset className="tiles">
       <legend className="sr-only">Pilih satu janji</legend>
@@ -325,7 +342,7 @@ function OwnDeal({ view, send, draft, onDraft, to }: LobbyProps & { to: Role }) 
       onDone={offer}
       onExit={() => onDraft({ page: hasDeals ? 'siap' : 'meja' })}
       steps={[
-        { id: 'mine', title: 'Apa janji kalian?', ready: !!draft.mine, content: terms(role, 'mine') },
+        { id: 'mine', title: 'Apa janji kalian?', ready: !!draft.mine, content: <>{terms(role, 'mine')}{clash && <p className="card-warning" role="status">Bentrok dengan janji ke {ROLE_LABEL[clash]}. Satu pasti ingkar.</p>}</> },
         {
           id: 'theirs',
           title: `Apa janji ${ROLE_LABEL[to]}?`,

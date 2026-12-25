@@ -23,7 +23,7 @@ import { ViewPills } from './ViewPills';
 type Send = (message: ClientMessage) => void;
 
 /**
- * The main screen's first line: the goal, where the class is, the year's steps as a rail (the same one the
+ * The main screen's first line: where the class is, the year's steps as a rail (the same one the
  * phones show), and for steps without a clock the facilitator's button to move on. The clock itself
  * is big and round in the chapter. Pemula leads with the goal; Lanjutan with the step.
  */
@@ -43,7 +43,7 @@ export function TopBar({ view, send, title }: { view: HostView; send?: Send; tit
   const goal = <p className="topbar-goal"><span>Jaga negara sampai tahun {view.maxYears}.</span> <span>Poin terbanyak menang.</span></p>;
   return (
     <header className={`topbar${pemula ? ' plain' : ''}`}>
-      {pemula ? goal : <>{!inYear && <TeiLogo />}{where}{rail}{inYear && goal}</>}
+      {pemula ? goal : <>{!inYear && <TeiLogo />}{where}{rail}</>}
       <div className="topbar-end">
         {pemula && <div className="topbar-where">{where}{rail}</div>}
         <span className="room-tag">Ruangan <strong>{view.code}</strong></span>

@@ -1,14 +1,13 @@
 import { useState } from 'react';
-import { RULES } from '../../../../engine/src/rules';
 import { ROLE_LABEL } from '../../../../engine/src/content/roles';
-import { INDICATORS, type Decision, type Indicator } from '../../../../engine/src/types';
-import type { CardView, PlayerView } from '../../../../room/src/views';
+import type { MissionMove } from '../../../../engine/src/content/missions';
+import { INDICATORS, type Decision } from '../../../../engine/src/types';
+import type { CardView, EffectView, Gamble, PlayerView } from '../../../../room/src/views';
 import { votesFor } from '../../levers';
 import { EffectRow, Effects } from '../../plain/Effects';
 import { PlainMeters } from '../../plain/PlainMeter';
-import { goodAndBad, levelWord, phrase, previewStats, statName, upperFirst } from '../../plain/words';
-import { ownPromises, type OwnPromise } from '../../promises';
-import { zoneOf } from '../../text';
+import { goodAndBad, levelWord, lowerFirst, phrase, previewStats, ruins, statName, upperFirst } from '../../plain/words';
+import { ownPromises, promisePoints, type OwnPromise } from '../../promises';
 import { MissionRows } from '../Mission';
 import { Screen } from '../Screen';
 import { CARD, completeDecision, preview, promisesOn, type Answers } from './draft';
@@ -24,12 +23,20 @@ export function ChooseScreen({ view, answers, onDone, onCancel }: {
   const ctx = view.decision!;
   const [open, setOpen] = useState<string | null>(null);
   const values = ctx.hand.map(c => c.id);
+  const goals = view.team!.agenda?.mission?.goals ?? [];
+  const unmet = goals.filter(g => g.gap);
+  // Every goal still open is a meter of the country, and none of these choices brings one closer.
+  const needsOthers = unmet.length > 0 && !goals.some(g => g.lost) && unmet.every(g => INDICATORS.some(stat => statName(stat) === g.name))
+    && !ctx.hand.some(c => ctx.missions[c.id]?.some(m => m.way === 'maju'));
   const waits = view.aturanBaru === 'efekTertunda' && ctx.hand.some(c => c.delayed.length);
   return (
     <Screen className="choose" action={onCancel && <button type="button" className="btn small" onClick={onCancel}>Batal</button>}>
       <ProblemCard view={view} slim={!!open} />
       {waits && !open && <WaitingRule />}
-      <h1 className="screen-title" tabIndex={-1}>{open ? 'Yakin pilih ini?' : 'Pilih satu'}</h1>
+      <div className="choose-head">
+        <h1 className="screen-title" tabIndex={-1}>{open ? 'Yakin pilih ini?' : 'Pilih satu'}</h1>
+        {needsOthers && !open && <p>Tahun ini misimu butuh tim lain.</p>}
+      </div>
       <ul className="choices">
         {ctx.hand.map(card => {
           const decision = preview(ctx, { [CARD]: card.id });
@@ -46,12 +53,12 @@ export function ChooseScreen({ view, answers, onDone, onCancel }: {
               </div>
               {isOpen
                 ? <Weigh view={view} card={card} promises={ownPromises(view.pacts, decision)} onPick={() => onDone(completeDecision(ctx, { [CARD]: card.id })!)} />
-                : !open && <Effects now={card.effects} later={card.delayed} role={ctx.role} lastYear={view.year === view.maxYears} />}
+                : !open && <Effects now={card.effects} later={card.delayed} gamble={card.gamble} role={ctx.role} lastYear={view.year === view.maxYears} />}
             </li>
           );
         })}
       </ul>
-      {open && <p className="dock-note">Ini dampak timmu saja. Tim lain juga memilih.</p>}
+      {open && <p className="dock-note">Baru dampak timmu, belum tim lain.</p>}
     </Screen>
   );
 }
@@ -60,53 +67,68 @@ export function ChooseScreen({ view, answers, onDone, onCancel }: {
 function Weigh({ view, card, promises, onPick }: { view: PlayerView; card: CardView; promises: OwnPromise[]; onPick: () => void }) {
   const ctx = view.decision!;
   const stats = view.stats!;
-  const after = previewStats(stats, card.effects);
-  const moved = INDICATORS.filter(stat => card.effects.some(e => e.stat === stat));
-  const fallen = ruins(view, card);
-  const own = card.effects.filter(e => !(INDICATORS as readonly string[]).includes(e.stat));
-  const missionSays = ctx.missions[card.id] ?? [];
-  // The team's own number is already in the mission line when that is what the mission is about.
-  const unsaid = own.filter(e => !missionSays.some(m => m.text.startsWith(statName(e.stat, ctx.role))));
-  const { good, bad } = goodAndBad(unsaid, ctx.role);
+  const mission = ctx.missions[card.id] ?? [];
+  // A bribe has two ways to end, so it is weighed twice.
+  const ways = card.gamble
+    ? [{ kalau: 'berhasil' as const, effects: card.gamble.berhasil }, { kalau: 'ketahuan' as const, effects: card.gamble.ketahuan }]
+    : [{ kalau: undefined, effects: card.effects }];
+  const fallen = INDICATORS.filter(stat => ways.some(w => ruins(stats, w.effects, view.year).includes(stat)));
   const jubir = view.me.isSpokesperson;
   const next = ctx.members < 2 ? 'Nanti kamu sahkan.'
     : jubir ? 'Suara terbanyak kamu sahkan nanti.' : `Suara terbanyak disahkan Jubir${view.team!.spokesperson ? ` (${view.team!.spokesperson})` : ''}.`;
   return (
     <div className="weigh">
       {fallen.map(stat => <p key={stat} className="card-warning">Negara bisa runtuh: {statName(stat)} {levelWord(stat, stat === 'kas' || stat === 'kepercayaan' ? 0 : 10).toLowerCase()}!</p>)}
-      {moved.length > 0 && <PlainMeters preview stats={after} from={stats} only={moved} />}
-      <ul className="plain-effects">
-        {good && <EffectRow kind="baik">{good}</EffectRow>}
-        {bad && <EffectRow kind="buruk">{bad}</EffectRow>}
-        {card.delayed.length > 0 && <LaterRow view={view} card={card} />}
-        {!moved.length && <li className="plain-effect">Keadaan negara tidak berubah</li>}
-        <MissionRows moves={missionSays} />
-        {promises.map(p => <PromiseRow key={p.pact.id} promise={p} view={view} />)}
-      </ul>
+      {ways.map(way => <Outlook key={way.kalau ?? 'pasti'} view={view} {...way} mission={mission.filter(m => m.kalau === way.kalau)} />)}
+      {(card.delayed.length > 0 || promises.length > 0) && (
+        <ul className="plain-effects">
+          {card.delayed.length > 0 && <LaterRow view={view} card={card} />}
+          {promises.map(p => <PromiseRow key={p.pact.id} promise={p} view={view} />)}
+        </ul>
+      )}
       <button type="button" className="btn primary" onClick={onPick}>Ya, pilih ini</button>
       {view.step !== 'pengesahan' && <p className="dock-note">{next}</p>}
     </div>
   );
 }
 
+/** Where one way of ending leaves the country and the team. */
+function Outlook({ view, kalau, effects, mission }: { view: PlayerView; kalau?: keyof Gamble; effects: EffectView[]; mission: MissionMove[] }) {
+  const stats = view.stats!;
+  const { role } = view.decision!;
+  const moved = INDICATORS.filter(stat => effects.some(e => e.stat === stat));
+  const own = effects.filter(e => !(INDICATORS as readonly string[]).includes(e.stat));
+  // The team's own number is already in the mission line when that is what the mission is about.
+  const { good, bad } = goodAndBad(own.filter(e => !mission.some(m => m.text.startsWith(statName(e.stat, role)))), role);
+  // It counts for points only through a mission that names it.
+  const worth = own.some(e => view.team!.agenda?.mission?.goals.some(g => g.name === statName(e.stat, role))) ? '' : ', tidak jadi poin';
+  return (
+    <>
+      {kalau && <h2 className="weigh-when">Kalau {kalau}</h2>}
+      {moved.length > 0 && <PlainMeters preview stats={previewStats(stats, effects)} from={stats} only={moved} />}
+      {(good || bad || !moved.length || mission.length > 0) && (
+        <ul className="plain-effects">
+          {good && <EffectRow kind="baik">{good}{worth}</EffectRow>}
+          {bad && <EffectRow kind="buruk">{bad}{worth}</EffectRow>}
+          {!moved.length && <li className="plain-effect">Keadaan negara tidak berubah</li>}
+          <MissionRows moves={mission} kalau={false} />
+        </ul>
+      )}
+    </>
+  );
+}
+
 function LaterRow({ view, card }: { view: PlayerView; card: CardView }) {
   const next = phrase(card.delayed, view.decision!.role);
-  return <EffectRow kind="nanti">{view.year === view.maxYears ? 'Hasilnya datang setelah permainan selesai' : `Tahun depan: ${next.charAt(0).toLowerCase()}${next.slice(1)}`}</EffectRow>;
+  if (!next) return null;
+  return <EffectRow kind="nanti">{view.year === view.maxYears ? 'Hasilnya datang setelah permainan selesai' : `Tahun depan: ${lowerFirst(next)}`}</EffectRow>;
 }
 
 /** Whether a choice keeps the team's word, and what that is worth. */
 export function PromiseRow({ promise, view }: { promise: OwnPromise; view: PlayerView }) {
-  const { pactKept, pactBroken } = view.points;
   return (
     <EffectRow kind={promise.holds ? 'baik' : 'buruk'}>
-      {upperFirst(`${promise.holds ? 'tepati' : 'ingkar'} janji ke ${ROLE_LABEL[promise.partner]}: ${promise.holds ? `+${pactKept}` : `−${Math.abs(pactBroken)}`} poin`)}
+      {upperFirst(`${promise.holds ? 'tepati' : 'ingkar'} janji ke ${ROLE_LABEL[promise.partner]}: ${promisePoints(view, promise.holds)}`)}
     </EffectRow>
   );
-}
-
-/** Meters this choice alone could push to the end, counting the yearly bill that comes with the later years. */
-function ruins(view: PlayerView, card: CardView): Indicator[] {
-  const bill = view.year >= RULES.eskalasiKrisisMulaiTahun ? [{ stat: 'kas' as const, amount: -RULES.bebanRutinKas }] : [];
-  const after = previewStats(view.stats!, [...card.effects, ...bill]);
-  return INDICATORS.filter(stat => card.effects.some(e => e.stat === stat && !e.good) && zoneOf(stat, after[stat]) === 'kolaps');
 }

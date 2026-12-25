@@ -20,8 +20,6 @@
   .topbar-end { display: flex; align-items: center; gap: var(--spacing-5); margin-left: auto; }
   .room-tag { white-space: nowrap; }
   .year-rail { display: grid; grid-auto-flow: column; grid-auto-columns: var(--spacing-10); gap: var(--spacing-1_5); }
-  .topbar-goal { font-size: var(--text-xs); line-height: var(--leading-snug); font-weight: var(--font-weight-bold); }
-  .topbar-goal span { display: block; }
   .year-rail li { height: 0.625rem; border-radius: var(--radius-full); background: color-mix(in srgb, currentColor 28%, transparent); }
   .year-rail li.on { background: currentColor; }
 
@@ -230,11 +228,11 @@
   .panel-plot { position: relative; }
   .panel svg { display: block; width: 100%; height: auto; overflow: visible; }
   .panel .grid { stroke: var(--color-line); stroke-width: 1; }
-  .panel .tick { fill: var(--color-muted); font-size: var(--svg-text-sm); font-variant-numeric: tabular-nums; }
+  .panel .tick { fill: var(--color-muted); font-size: var(--svg-text-md); }
   .panel .series { fill: none; stroke: var(--color-ink); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
   .panel .dot { fill: var(--color-ink); stroke: var(--color-surface); stroke-width: 2; }
   .panel .dot.focused { fill: var(--color-danger); }
-  .panel .end-label { fill: var(--color-ink); font-size: var(--svg-text-sm); font-weight: var(--font-weight-bold); }
+  .panel .end-label { fill: var(--color-ink); font-size: var(--svg-text-xl); font-weight: var(--font-weight-black); font-variant-numeric: tabular-nums; }
   .panel .hatch-line { stroke: color-mix(in srgb, var(--color-brand) 35%, transparent); stroke-width: 2; }
   .panel .crosshair { stroke: var(--color-muted); stroke-width: 1; }
   .panel .hit { fill: transparent; cursor: pointer; }
@@ -362,13 +360,21 @@
   /* Three rows of charts share the stage's height. */
   .growth .panel-plot { width: min(100%, calc((100dvh - 25rem) * 0.56)); margin-inline: auto; }
   .growth .panel figcaption { font-size: var(--text-xs); margin: 0; }
+  /* Too small here for years to be read from the back: only where each line began and stands now. */
+  .growth .panel .tick { display: none; }
+  .growth .panel .end-label { font-size: var(--svg-text-2xl); }
+  .growth .panel .series { stroke-width: 7; }
+  .growth .panel .dot { r: 9px; }
 
   /* ---------- Mode Pemula (PemulaYear, PemulaResults, the briefing) ---------- */
   /* The goal leads the first line; the step stands small above its rail. */
-  .topbar.plain .topbar-goal { font-size: var(--text-lg); font-weight: var(--font-weight-black); letter-spacing: var(--tracking-tight); white-space: nowrap; }
-  .topbar.plain .topbar-goal span { display: inline; }
-  /* The goal takes the middle of the top line, so the count of reactions sits in the strip, over the Konsol button. */
-  .host:has(> .country-strip.plain) .reaction-count { top: auto; right: var(--spacing-gutter); bottom: calc(var(--spacing-16) + var(--spacing-6)); left: auto; padding: 0 var(--spacing-2); font-size: var(--text-xs); }
+  .topbar-goal { font-size: var(--text-lg); line-height: var(--leading-snug); font-weight: var(--font-weight-black); letter-spacing: var(--tracking-tight); white-space: nowrap; }
+  /* The goal takes the middle of the top line, so the count of reactions sits in the strip, in the room
+     kept for the Konsol button: the two sent most, on one line. */
+  .host:has(> .country-strip.plain) .reaction-count { top: auto; right: var(--spacing-gutter); bottom: calc(var(--spacing-12) + var(--spacing-2)); left: auto; padding: 0 var(--spacing-1); font-size: var(--text-xs); line-height: var(--leading-snug); white-space: nowrap; }
+  .host:has(> .country-strip.plain) .reaction-count > :nth-child(n + 3) { display: none; }
+  /* After the game nobody can react any more, so the count is gone too. */
+  .host:has(> .topbar.plain):not(:has(> .country-strip.plain)) .reaction-count { display: none; }
   :root:has(.console-panel) .reaction-count { display: none; }
   .topbar-where { display: flex; flex-direction: column; gap: var(--spacing-1); }
   .topbar.plain .topbar-title { font-size: var(--text-md); }
@@ -378,10 +384,10 @@
 
   /* The same white band as Lanjutan's, with needles. */
   .country-strip.plain { padding-block: var(--spacing-2) var(--spacing-3); }
-  .country-strip.plain .plain-meters-key { font-size: var(--text-sm); }
+  .country-strip.plain :is(.plain-meters-key, .plain-meter-note) { font-size: var(--text-sm); line-height: var(--leading-snug); font-weight: var(--font-weight-semibold); color: var(--color-ink); }
+  .country-strip.plain .plain-meters-key { font-size: var(--text-md); font-weight: var(--font-weight-bold); }
   .country-strip.plain .plain-meter { gap: var(--spacing-1_5); font-size: var(--text-md); line-height: var(--leading-snug); }
   .country-strip.plain .plain-meter-name { font-weight: var(--font-weight-bold); white-space: nowrap; }
-  .country-strip.plain .plain-meter-note { font-size: var(--text-xs); }
   .reveal.plain ~ .country-strip.plain .plain-meter { min-height: 6rem; }
 
   /* One photo with one sentence on it. The words stand on ink, whatever the photo is. */
@@ -391,7 +397,6 @@
   .scene .fp-photo figcaption { position: absolute; top: var(--spacing-3); right: var(--spacing-3); padding: var(--spacing-0) var(--spacing-3); border-radius: var(--radius-full); background: var(--color-surface); color: var(--color-ink); }
   .scene-words { position: relative; width: 100%; padding: var(--spacing-16) var(--spacing-8) var(--spacing-6); background: linear-gradient(to top, var(--color-ink) 45%, transparent); }
   .scene-words h1 { max-width: 24ch; font-size: var(--text-display-lg); line-height: var(--leading-display); padding-bottom: var(--descender-room); }
-  .scene-new { display: inline-flex; align-items: center; gap: var(--spacing-2); margin-top: var(--spacing-3); padding: var(--spacing-1) var(--spacing-4); border-radius: var(--radius-full); background: var(--color-highlight); color: var(--color-on-highlight); font-size: var(--text-display-sm); line-height: var(--leading-snug); }
   .scene-row { display: grid; grid-template-columns: minmax(0, 1fr) 18rem; gap: var(--spacing-5); flex: 1; min-height: 0; }
   .scene-row .scene-words h1 { font-size: var(--text-display-md); }
 
@@ -418,10 +423,11 @@
   .host:has(.country-strip.plain) .deals.many:has(> :nth-child(7)) .ticket-label { font-size: var(--text-xs); }
   .host:has(.country-strip.plain) .deals.many:has(> :nth-child(7)) .ticket-text { font-size: var(--text-sm); }
   /* A fallen country's line may run to two; the news gives way. */
+  /* The same height with or without a word on what moved a meter. */
+  .chapter-koran ~ .country-strip.plain .plain-meter { min-height: 5.25rem; }
   .chapter-koran .country-line.fell { max-width: none; font-size: var(--text-xl); line-height: var(--leading-snug); }
   .host:has(.country-strip.plain) .chapter-koran { gap: var(--spacing-3); }
   .host:has(.country-strip.plain) .linimasa .bubble { padding-block: var(--spacing-2); }
-  .host:has(.country-strip.plain) .growth .panel-plot { width: min(100%, calc((100dvh - 28.5rem) * 0.56)); }
 
   /* Hasil: the choice, then its joke; the cause on stage stands above the cards it came from. */
   .reveal.plain { position: relative; }
@@ -456,7 +462,17 @@
   .results.plain { grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr); }
   .results.plain.fallen { grid-template-columns: minmax(0, 1fr); }
   .results.plain:not(.fallen) .ending h1 { font-size: var(--text-display-md); }
-  .results.plain .titles .card { flex-flow: row wrap; align-items: center; justify-content: space-between; }
+  .results.plain .titles .card { flex-flow: row wrap; align-content: flex-start; align-items: center; justify-content: space-between; }
+  .results.plain .titles .card-title { flex-basis: 100%; }
+  .titles-why { flex-basis: 100%; font-size: var(--text-sm); line-height: var(--leading-snug); }
+  .titles-who { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--spacing-2); }
+  .titles-who small { font-size: var(--text-sm); }
+  /* Six causes or more still end above the buttons. */
+  .topbar.plain ~ .debrief-body .chain:has(.link:nth-child(6)) { gap: var(--spacing-2); }
+  .topbar.plain ~ .debrief-body .chain:has(.link:nth-child(6)) .chain-title { font-size: var(--text-display-md); }
+  .topbar.plain ~ .debrief-body .chain:has(.link:nth-child(6)) .chip-effect { padding-block: 0; }
+  .topbar.plain ~ .debrief-body .chain:has(.link:nth-child(6)) .link .text-xs { display: none; }
+  .topbar.plain ~ .debrief-body .chain:has(.link:nth-child(6)) .link { padding-block: var(--spacing-1_5); }
   .ending-winner { font-size: var(--text-display-md); line-height: var(--leading-display); font-weight: var(--font-weight-black); letter-spacing: var(--tracking-display); }
   .points-table { overflow: hidden; border: var(--border-strong); border-collapse: separate; border-spacing: 0; border-radius: var(--radius-card-lg); background: var(--color-surface); color: var(--color-ink); font-size: var(--text-lg); line-height: var(--leading-snug); }
   .points-table :is(th, td) { padding: var(--spacing-1_5) var(--spacing-4); text-align: right; vertical-align: middle; font-variant-numeric: tabular-nums; }

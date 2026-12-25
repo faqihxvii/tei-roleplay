@@ -1,4 +1,5 @@
-import type { AgendaId, GameState, PolicyCard, Stats, Tag } from '../types';
+import { getAgenda } from './agendas';
+import type { AgendaId, GameMode, GameState, PolicyCard, Stats, Tag } from '../types';
 
 // Mode Pemula's reading of the secret agendas: the mission in everyday words, and its progress number
 // by number, so a phone can say "modalmu 5, target 9" and "misimu mundur". Whether a mission counts is
@@ -18,6 +19,8 @@ export interface MissionGoal {
   gap: number;
   /** Can no longer be reached. */
   lost: boolean;
+  /** Checked at every year's end: one year on the wrong side of it and it is lost for good. */
+  everyYear?: true;
 }
 
 export interface Mission {
@@ -30,16 +33,21 @@ const atLeast = (name: string, value: number, target: number): MissionGoal =>
   ({ name, value, target, text: `${upperFirst(name)} ${value}, target ${target}`, gap: Math.max(0, target - value), lost: false });
 /** Something to do a number of times; more than enough still reads as enough. */
 const times = (name: string, count: number, target: number) => atLeast(name, Math.min(count, target), target);
-const limit = (name: string, value: number, words: string, gap: number, lost = false): MissionGoal =>
-  ({ name, value, target: null, text: lost ? `Gagal: ${words}` : `${upperFirst(name)} ${value}, ${words}`, gap: Math.max(0, gap), lost });
+const limit = (name: string, value: number, words: string, gap: number): MissionGoal =>
+  ({ name, value, target: null, text: `${upperFirst(name)} ${value}, ${words}`, gap: Math.max(0, gap), lost: false });
+/** A limit at every year's end. `pernah` is said once it has been crossed, `lost`. */
+const everyYear = (name: string, value: number, words: string, gap: number, lost: boolean, pernah: string): MissionGoal => {
+  const goal = limit(name, value, gap > 0 ? `tahun ini ${words.replace('minimal', 'harus')}` : words, gap);
+  return { ...goal, text: lost ? `Gagal: ${name} pernah ${pernah}` : goal.text, lost, everyYear: true };
+};
 
 /** Only the agendas Pemula can deal (agendas.ts, NOT_IN_PEMULA). */
 export const MISSIONS: Partial<Record<AgendaId, Mission>> = {
-  pemilu: { plain: 'Kepercayaan sampai 9 di akhir.', goals: s => [atLeast('kepercayaan', s.kepercayaan, 9)] },
+  pemilu: { plain: 'Kepercayaan warga sampai 9 dari 10 di akhir.', goals: s => [atLeast('kepercayaan', s.kepercayaan, 9)] },
   mercusuar: { plain: 'Bangun proyek 2 kali.', goals: (_s, c) => [times('proyek', c.infrastruktur, 2)] },
   jangkarHarga: {
-    plain: 'Jaga harga tetap di bawah 7 tiap akhir tahun.',
-    goals: (s, c) => [limit('harga', s.harga, c.hargaPernahBahaya ? 'harga pernah sampai 7' : 'harus di bawah 7', s.harga - 6, c.hargaPernahBahaya)],
+    plain: 'Harga di bawah 7 tiap akhir tahun. Sekali lewat, gagal.',
+    goals: (s, c) => [everyYear('harga', s.harga, 'harus di bawah 7', s.harga - 6, c.hargaPernahBahaya, 'sampai 7')],
   },
   inflasiSasaran: { plain: 'Harga 3 sampai 5 di akhir.', goals: s => [limit('harga', s.harga, 'target 3 sampai 5', Math.max(3 - s.harga, s.harga - 5))] },
   kredibel: { plain: 'Nama baik sampai 5 dan lapangan kerja sampai 7 di akhir.', goals: s => [atLeast('nama baikmu', s.kredibilitas, 5), atLeast('lapangan kerja', s.kerja, 7)] },
@@ -48,13 +56,17 @@ export const MISSIONS: Partial<Record<AgendaId, Mission>> = {
   upahLayak: { plain: 'Tuntut upah 3 kali, dan lapangan kerja sampai 6 di akhir.', goals: (s, c) => [times('tuntut upah', c.upahNaikTahun, 3), atLeast('lapangan kerja', s.kerja, 6)] },
   barisanSolid: { plain: 'Kekompakan sampai 5 dan lapangan kerja sampai 6 di akhir.', goals: s => [atLeast('kekompakan timmu', s.solidaritas, 5), atLeast('lapangan kerja', s.kerja, 6)] },
   kerjaAman: {
-    plain: 'Jaga lapangan kerja minimal 6 tiap akhir tahun.',
-    goals: (s, c) => [limit('lapangan kerja', s.kerja, c.kerjaPernahRendah ? 'lapangan kerja pernah di bawah 6' : 'minimal 6', 6 - s.kerja, c.kerjaPernahRendah)],
+    plain: 'Lapangan kerja minimal 6 tiap akhir tahun. Sekali kurang, gagal.',
+    goals: (s, c) => [everyYear('lapangan kerja', s.kerja, 'minimal 6', 6 - s.kerja, c.kerjaPernahRendah, 'di bawah 6')],
   },
   dapurNgebul: { plain: 'Harga 4 atau kurang di akhir.', goals: s => [limit('harga', s.harga, 'paling tinggi 4', s.harga - 4)] },
   kerjaSemua: { plain: 'Lapangan kerja sampai 7 dan harga paling tinggi 7 di akhir.', goals: s => [atLeast('lapangan kerja', s.kerja, 7), limit('harga', s.harga, 'paling tinggi 7', s.harga - 7)] },
   oknum: { plain: 'Diam-diam buat negara runtuh.', goals: () => [] },
 };
+
+/** What a team was after, in the words its phone used all game. */
+export const missionText = (agenda: AgendaId, mode: GameMode | undefined) =>
+  (mode === 'pemula' ? MISSIONS[agenda]?.plain : undefined) ?? getAgenda(agenda).description;
 
 /** Which counter one play of a card moves, for the missions that count plays. */
 const COUNTED: [Tag, 'infrastruktur' | 'upahNaikTahun' | 'lobiAman'][] = [['infrastruktur', 'infrastruktur'], ['upah', 'upahNaikTahun'], ['lobi', 'lobiAman']];
@@ -67,16 +79,20 @@ export function countCard(counters: Counters, card: PolicyCard, by: 1 | -1): Cou
 }
 
 export interface MissionMove {
-  /** Closer, further, or moved while it already counts. */
-  way: 'maju' | 'mundur' | 'aman';
-  /** "modalmu 5 jadi 4". */
+  /** Closer, further, moved while it already counts, or lost for good if the year ends here. */
+  way: 'maju' | 'mundur' | 'aman' | 'gagal';
+  /** "modalmu 5 jadi 4"; "lapangan kerja tetap 5" when standing still is what loses it. */
   text: string;
+  /** Set on a bribe: the move only happens if it goes this way. */
+  kalau?: 'berhasil' | 'ketahuan';
 }
 
 export function missionMoves(before: MissionGoal[], after: MissionGoal[]): MissionMove[] {
   return before.flatMap((goal, i): MissionMove[] => {
     const next = after[i]!;
-    if (goal.lost || goal.value === next.value) return [];
-    return [{ way: next.gap < goal.gap ? 'maju' : next.gap > goal.gap ? 'mundur' : 'aman', text: `${goal.name} ${goal.value} jadi ${next.value}` }];
+    const loses = !!next.everyYear && next.gap > 0;
+    const still = goal.value === next.value;
+    if (goal.lost || (still && !loses)) return [];
+    return [{ way: loses ? 'gagal' : next.gap < goal.gap ? 'maju' : next.gap > goal.gap ? 'mundur' : 'aman', text: still ? `${goal.name} tetap ${goal.value}` : `${goal.name} ${goal.value} jadi ${next.value}` }];
   });
 }

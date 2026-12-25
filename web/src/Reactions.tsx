@@ -24,7 +24,8 @@ export function useReactionLayer() {
   const [floating, setFloating] = useState<Floating[]>([]);
   const [counts, setCounts] = useState<Record<ReactionKind, number>>({ tawa: 0, marah: 0, tepuk: 0, uang: 0 });
   const push = useCallback((kind: ReactionKind, role: Role | null) => {
-    const item = { id: ++nextId, kind, role, x: 6 + Math.random() * 88 };
+    // Up along the right edge: headlines start on the left, so nothing floats over the words.
+    const item = { id: ++nextId, kind, role, x: 82 + Math.random() * 9 };
     setFloating(list => [...list.slice(-24), item]);
     setCounts(c => ({ ...c, [kind]: c[kind] + 1 }));
     setTimeout(() => setFloating(list => list.filter(f => f.id !== item.id)), 2600);
@@ -56,7 +57,7 @@ export function ReactionLayer({ floating, counts }: { floating: Floating[]; coun
       )}
       {total > 0 && (
         <span className="reaction-count">
-          {(Object.keys(counts) as ReactionKind[]).filter(k => counts[k]).map(k => `${REACTION_FACE[k].face} ${counts[k]}`).join('  ')}
+          {(Object.keys(counts) as ReactionKind[]).filter(k => counts[k]).sort((a, b) => counts[b] - counts[a]).map(k => <span key={k}>{REACTION_FACE[k].face}&nbsp;{counts[k]} </span>)}
         </span>
       )}
     </div>

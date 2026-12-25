@@ -24,7 +24,7 @@ function Decided({ view, decision, sealed = false }: { view: PlayerView; decisio
           <FaceCard role={decision.role} expression={promises.some(p => !p.holds) ? 'panik' : 'senang'}>
             <p className="card-title">{card!.label}</p>
             {chosen && (
-              <Effects now={chosen.effects} later={chosen.delayed} role={ctx.role} lastYear={view.year === view.maxYears}>
+              <Effects now={chosen.effects} later={chosen.delayed} gamble={chosen.gamble} role={ctx.role} lastYear={view.year === view.maxYears}>
                 <MissionRows moves={ctx.missions[chosen.id]} />
                 {promises.map(p => <PromiseRow key={p.pact.id} promise={p} view={view} />)}
               </Effects>

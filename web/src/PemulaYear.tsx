@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { ROLE_LABEL } from '../../engine/src/content/roles';
+import type { Indicator } from '../../engine/src/types';
 import type { ClientMessage } from '../../room/src/protocol';
 import type { HostView, PublicStats, RevealView } from '../../room/src/views';
+import type { YearWhy } from '../../room/src/why';
 import { CrisisPhoto, Portrait } from './art';
 import { countryLine, plainCause } from './hostText';
 import { LinimasaStage } from './Linimasa';
@@ -51,20 +53,21 @@ export function PemulaYear({ view, now, send }: { view: HostView; now: () => num
         {step === 'koran' && view.reveal && view.frontPage && (
           <>
             <h1 className={`country-line${view.reveal.collapses.length ? ' fell' : ''}`}>{countryLine({ ...view.reveal, stats: view.reveal.statsAfter, ending: view.ending! })}</h1>
-            <LinimasaStage page={view.frontPage} growth={view.growth} />
+            {/* The country's journey is drawn large after the game (Garis waktu); here it was too small to read. */}
+            <LinimasaStage page={view.frontPage} growth={null} few />
           </>
         )}
       </m.div>
       {step === 'koran' && view.reveal
-        ? <Country stats={view.reveal.statsAfter} from={view.reveal.statsBefore} />
+        ? <Country stats={view.reveal.statsAfter} from={view.reveal.statsBefore} notes={view.reveal.why?.notes} />
         : view.stats && <Country stats={view.stats} from={view.crisis?.statsBefore} />}
     </>
   );
 }
 
-/** The five meters, always in the same place at the foot of the screen. */
-function Country({ stats, from }: { stats: PublicStats; from?: PublicStats }) {
-  return <div className="country-strip plain paper"><PlainMeters wide legend stats={stats} from={from} /></div>;
+/** The five meters, always in the same place at the foot of the screen; after the year, each says what moved it (`notes`). */
+function Country({ stats, from, notes }: { stats: PublicStats; from?: PublicStats; notes?: YearWhy['notes'] }) {
+  return <div className="country-strip plain paper"><PlainMeters wide legend={!notes} stats={stats} from={from} notes={notes} /></div>;
 }
 
 /** The crisis: its photo and what went wrong, in one sentence. */
@@ -76,9 +79,6 @@ function Scene({ view }: { view: HostView }) {
       <CrisisPhoto id={crisis.id} year={view.year} />
       <div className="scene-words">
         <h1>{crisis.problem ?? crisis.title}</h1>
-        {view.aturanBaru === 'efekTertunda' && view.step === 'krisis' && (
-          <p className="scene-new"><strong>Baru:</strong> <span className="sr-only">tanda jam</span><EffectIcon kind="nanti" /> artinya tahun depan.</p>
-        )}
       </div>
     </article>
   );
@@ -120,6 +120,12 @@ function PromiseStage({ view, now }: { view: HostView; now: () => number }) {
   );
 }
 
+/** Why the meters moved that the card on stage has no line for. */
+const unsaid = (why: YearWhy | null): YearWhy['notes'] => {
+  const said = why?.lines.flatMap(l => l.changes.map(c => c.stat)) ?? [];
+  return Object.fromEntries(Object.entries(why?.notes ?? {}).filter(([stat]) => !said.includes(stat as Indicator)));
+};
+
 type Part = 'tim' | 'janji' | 'negara';
 
 /**
@@ -156,11 +162,11 @@ function PlainReveal({ reveal, ending }: { reveal: RevealView; ending: NonNullab
               </div>
             </>
           )}
-          {at === 'janji' && <Deals pacts={done ? reveal.pacts : reveal.pacts.slice(0, pactsShown)} plain />}
+          {at === 'janji' && <><h1 className="reveal-cause">Siapa menepati janji?</h1><Deals pacts={done ? reveal.pacts : reveal.pacts.slice(0, pactsShown)} plain /></>}
           {at === 'negara' && <WhyCard reveal={reveal} ending={ending} />}
         </div>
       </div>
-      <Country stats={stats} from={reveal.statsBefore} />
+      <Country stats={stats} from={reveal.statsBefore} notes={at === 'negara' ? unsaid(reveal.why) : undefined} />
     </>
   );
 }

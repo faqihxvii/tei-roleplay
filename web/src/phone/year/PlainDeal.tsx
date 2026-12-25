@@ -16,7 +16,7 @@ export function PlainDeal({ view, partner, theirs, mine }: { view: PlayerView; p
       <section className="card deal-half">
         <p className="deal-who"><RoleMark role={of} small /> {who}</p>
         <h2 className="deal-choice">{choice.name}</h2>
-        <Effects now={choice.effects} later={choice.delayed} role={role} lastYear={view.year === view.maxYears}>
+        <Effects now={choice.effects} later={choice.delayed} gamble={choice.gamble} role={role} lastYear={view.year === view.maxYears}>
           {own && <MissionRows moves={view.decision?.missions[choice.cardId]} />}
         </Effects>
       </section>
@@ -28,7 +28,7 @@ export function PlainDeal({ view, partner, theirs, mine }: { view: PlayerView; p
 /** Said in the first year with Negosiasi only. */
 export function PromiseRule({ view }: { view: PlayerView }) {
   if (view.aturanBaru !== 'negosiasi') return null;
-  return <NewRule>janji. Ditepati {`+${view.points.pactKept}`}. Setelah setuju kamu tetap bisa ingkar: {`−${Math.abs(view.points.pactBroken)}`}.</NewRule>;
+  return <NewRule>tiap janji ditepati {`+${view.points.pactKept}`}, diingkari {`−${Math.abs(view.points.pactBroken)}`} poin.</NewRule>;
 }
 
 /** The name of the choice a term stands for, for one-line summaries. */

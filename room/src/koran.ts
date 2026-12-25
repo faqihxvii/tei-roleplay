@@ -1,6 +1,7 @@
 import { getCard } from '../../engine/src/content/policies';
-import { INITIAL_STATS } from '../../engine/src/game';
+import { INITIAL_STATS, isPemula } from '../../engine/src/game';
 import { ROLE_LABEL } from '../../engine/src/content/roles';
+import { RULES } from '../../engine/src/rules';
 import { Rng } from '../../engine/src/rng';
 import { INDICATORS, type GameState, type Indicator, type Stats, type YearLog } from '../../engine/src/types';
 import { ADS, COMBO_HEADLINES, HEADLINES, TAG_WEIGHT, VOICES, type Archetype, type HeadlineTag, type Zone } from './content/koran';
@@ -129,12 +130,17 @@ export function buildFrontPage(input: FrontPageInput): FrontPage {
   const kept = input.pactResults.filter(r => r.keptFrom && r.keptTo).length;
   let subheadline: string;
   if (broken.length) {
-    subheadline = `${broken.length} kesepakatan tidak ditepati${kept ? `, ${kept} lainnya bertahan` : ''}.`;
+    // Pemula counts promises, two to a deal, as its other screens do.
+    const rest = 2 * input.pactResults.length - broken.length;
+    subheadline = isPemula(state)
+      ? `${broken.length} janji tidak ditepati${rest ? `, ${rest} ditepati` : ''}.`
+      : `${broken.length} kesepakatan tidak ditepati${kept ? `, ${kept} lainnya bertahan` : ''}.`;
   } else if (kept) {
-    subheadline = `Semua ${kept} kesepakatan ditepati. Langka, tapi terjadi.`;
+    subheadline = `Semua ${isPemula(state) ? `${2 * kept} janji` : `${kept} kesepakatan`} ditepati. Langka, tapi terjadi.`;
   } else {
     const next = tags.find(t => t !== first && !combo?.tags.includes(t));
-    subheadline = next ? pick(next) : 'Tidak ada kesepakatan yang dibuat tahun ini.';
+    // Before Pemula's first Negosiasi there is no such thing as a promise yet.
+    subheadline = next ? pick(next) : isPemula(state) && log.year < RULES.pemulaBertahap.negosiasi ? '' : `Tidak ada ${isPemula(state) ? 'janji' : 'kesepakatan'} yang dibuat tahun ini.`;
   }
 
   const collapsed = state.collapses.length > 0 && state.log.at(-1) === log;
@@ -166,7 +172,7 @@ export function buildFrontPage(input: FrontPageInput): FrontPage {
   const data = moved.length
     ? `Rekap tahun ${log.year}: ${moved.map(stat => `${INDICATOR_NAME[stat]} ${before[stat]}→${after[stat]} ${arrow(stat)}`).join(' · ')}`
     : `Rekap tahun ${log.year}: semua angka sama persis seperti awal tahun. Mencurigakan.`;
-  const lead = post('berita', ACCOUNTS.harianTei, `${headline}. ${subheadline}`, { photo: true, likes: loud(120), reposts: loud(30) });
+  const lead = post('berita', ACCOUNTS.harianTei, `${headline}. ${subheadline}`.trim(), { photo: true, likes: loud(120), reposts: loud(30) });
   const posts: Post[] = [
     lead,
     ...(official ? [official] : []),

@@ -15,10 +15,12 @@ export interface PlainMeterProps {
   from?: number;
   /** `value` is what a choice would do, not what happened: says membaik or memburuk. */
   preview?: boolean;
-  /** Leaves "Naik" or "Turun" to the bar and the words around it; still read out in full. */
+  /** Only where it stands now: the move is in the words around it, and still read out in full. */
   brief?: boolean;
-  /** What moved it, after "karena". */
+  /** What moved it, after "karena"; for a meter that stayed level, who pulled each way. */
   note?: string;
+  /** Said under it when it is close to its end. */
+  warn?: string;
 }
 
 /**
@@ -26,11 +28,12 @@ export interface PlainMeterProps {
  * danger and the solid cap is where the country falls (Lapangan kerja has none). The word beside it
  * carries the same meaning, so nothing rests on colour.
  */
-export function PlainMeter({ stat, value, from = value, preview = false, brief = false, note }: PlainMeterProps) {
+export function PlainMeter({ stat, value, from = value, preview = false, brief = false, note, warn }: PlainMeterProps) {
   const { level } = statusOf(stat, value);
   const moved = value !== from;
   const text = meterText(stat, from, value, preview);
-  const tone = preview && moved ? (isGood(stat, value - from) ? 'aman' : 'bahaya') : preview ? 'tetap' : level;
+  const tone = preview && moved ? (isGood(stat, value - from) ? 'aman' : 'bahaya') : preview && level !== 'bahaya' ? 'tetap' : level;
+  const reason = note && (moved ? `karena ${note}` : note);
   const zone = ZONES[stat];
   const style = {
     '--meter-from': middleOf(from), '--meter-to': middleOf(value),
@@ -45,16 +48,17 @@ export function PlainMeter({ stat, value, from = value, preview = false, brief =
       aria-valuemin={0}
       aria-valuemax={10}
       aria-valuenow={value}
-      aria-label={`${METER_NAME[stat]} ${preview ? 'perkiraan ' : ''}${value} dari 10, ${text.toLowerCase()}${note ? `, karena ${note}` : ''}`}
+      aria-label={`${METER_NAME[stat]} ${preview ? 'perkiraan ' : ''}${value} dari 10, ${text.toLowerCase()}${reason ? `, ${reason}` : ''}${warn ? `. ${warn}` : ''}`}
     >
       <span className="plain-meter-name">{METER_NAME[stat]}</span>
       <span className={`plain-meter-bar ${zone.worseWhen}${zone.collapse === null ? ' no-end' : ''}`}>
-        {moved && <><i className="plain-meter-line" /><i className="plain-meter-was" /></>}
+        {moved && !brief && <><i className="plain-meter-line" /><i className="plain-meter-was" /></>}
         {/* A new needle per move, so it travels again from the old mark. */}
         <i key={`${from}-${value}`} className="plain-meter-needle" />
       </span>
       <span className="plain-meter-word">{brief ? levelWord(stat, value) : text}</span>
-      {note && <span className="plain-meter-note">karena {note}</span>}
+      {reason && <span className="plain-meter-note">{reason}</span>}
+      {warn && <span className="plain-meter-note warn">{warn}</span>}
     </div>
   );
 }
@@ -63,12 +67,13 @@ export function PlainMeter({ stat, value, from = value, preview = false, brief =
  * The country's meters: five across on the projector (`wide`), one per line on a phone. `from` is the
  * board before; `only` keeps the phone to the meters that matter now.
  */
-export function PlainMeters({ stats, from, preview, brief, notes, only = INDICATOR_ORDER, wide = false, legend = false }: {
+export function PlainMeters({ stats, from, preview, brief, notes, warn, only = INDICATOR_ORDER, wide = false, legend = false }: {
   stats: Record<Indicator, number>;
   from?: Record<Indicator, number>;
   preview?: boolean;
   brief?: boolean;
   notes?: Partial<Record<Indicator, string>>;
+  warn?: Partial<Record<Indicator, string>>;
   only?: readonly Indicator[];
   wide?: boolean;
   /** Adds the one line that explains the colours. */
@@ -77,7 +82,7 @@ export function PlainMeters({ stats, from, preview, brief, notes, only = INDICAT
   return (
     <div className={`plain-meters${wide ? ' wide' : ''}`} role="group" aria-label={preview ? 'Perkiraan dampak pada negara' : 'Keadaan negara'}>
       {legend && <p className="plain-meters-key">{METER_KEY}</p>}
-      {only.map(stat => <PlainMeter key={stat} stat={stat} value={stats[stat]} from={from?.[stat]} preview={preview} brief={brief} note={notes?.[stat]} />)}
+      {only.map(stat => <PlainMeter key={stat} stat={stat} value={stats[stat]} from={from?.[stat]} preview={preview} brief={brief} note={notes?.[stat]} warn={warn?.[stat]} />)}
     </div>
   );
 }

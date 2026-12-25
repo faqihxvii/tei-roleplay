@@ -1,6 +1,6 @@
 import { agendasForRole, getAgenda } from '../../engine/src/content/agendas';
 import { getCrisis } from '../../engine/src/content/crises';
-import { countCard, missionMoves, MISSIONS, type MissionGoal, type MissionMove } from '../../engine/src/content/missions';
+import { countCard, missionMoves, missionText, MISSIONS, type MissionGoal, type MissionMove } from '../../engine/src/content/missions';
 import { getCard } from '../../engine/src/content/policies';
 import { crisisProblem } from '../../engine/src/content/problems';
 import { ROLE_LABEL } from '../../engine/src/content/roles';
@@ -8,7 +8,7 @@ import { applyDeltas, canBelanja, canMogok, canPlay, cardEffects, INITIAL_STATS,
 import { PACT_TERMS, pactTermText, SUGGESTED_DEALS, termsForRole, type PactTermId } from '../../engine/src/pacts';
 import { RULES } from '../../engine/src/rules';
 import { endingAt, getEnding, indexNegara, SCORE, type Ending } from '../../engine/src/scoring';
-import { INDICATORS, ROLES, type Collapse, type Decision, type Delta, type Effects, type GameMode, type GameState, type Indicator, type Lever, type Role, type Stat, type Stats } from '../../engine/src/types';
+import { INDICATORS, ROLES, type Collapse, type Decision, type Delta, type Effects, type GameMode, type GameState, type Indicator, type Lever, type PolicyCard, type Role, type Stat, type Stats } from '../../engine/src/types';
 import { debriefView, history, type DebriefView, type YearHistory } from './debrief';
 import type { FrontPage } from './koran';
 import { cardLabel, causeRole, describeDecision, groupDeltas, isIndicator, OWN_RESOURCE, STAT_NAME, type CauseGroup } from './labels';
@@ -17,7 +17,7 @@ import { SURVEY } from './content/survey';
 import { sessionReport, surveySummary, type SessionReport, type SurveySummary } from './report';
 import { REAL_WORLD } from './content/realWorld';
 import { DECIDING_STEPS, MAX_PACTS_PER_TEAM, type QuizStage, type FinalVote, type LockSource, type PactRecord, type Room, type RoomOptions, type RoomPhase, type Tempo, type YearStep } from './room';
-import { yearWhy, type YearWhy } from './why';
+import { noteOn, yearWhy, type YearWhy } from './why';
 
 // What each screen may see. The projected host screen never receives agendas, hands or private
 // resources; a phone receives only its own team's (GDD, "UX/UI": secrets never reach the main screen).
@@ -99,10 +99,14 @@ export interface CardView {
   description: string;
   effects: EffectView[];
   delayed: EffectView[];
+  /** Pemula: a bribe may work or be caught, so it has two sums instead of `effects`, each with everything in it. */
+  gamble: Gamble | null;
   playable: boolean;
   requires: string | null;
   note: string | null;
 }
+
+export interface Gamble { berhasil: EffectView[]; ketahuan: EffectView[] }
 
 export interface DecisionContext {
   role: Role;
@@ -241,10 +245,17 @@ export interface PlayerView extends Common {
       mission: { plain: string; goals: MissionGoal[]; before: { goals: MissionGoal[]; achieved: boolean } | null } | null;
     } | null;
     /** Pemula, on year-end screens: what the team's own choice did, apart from everything else that year. */
-    choice: { effects: EffectView[]; delayed: EffectView[] } | null;
+    choice: {
+      effects: EffectView[];
+      delayed: EffectView[];
+      /** Set when the choice was a bribe; `effects` already counts how it went. */
+      suap: keyof Gamble | null;
+      /** Last year's bribe came out this year: what that did, on top of this year's choice. */
+      susulan: EffectView[];
+    } | null;
     /** Kesepakatan so far, in points: the only score known before the end. */
     promises: { kept: number; broken: number; points: number };
-    resource: { stat: Stat; label: string; value: number; change: number | null } | null;
+    resource: { stat: Stat; label: string; value: number; change: number | null; /** Pemula, on year-end screens: what moved it, to follow "karena". */ why: string | null } | null;
   } | null;
   /** `missions`: Pemula, per card of the hand, what it would do to the team's own mission. */
   decision: (DecisionContext & { myProposal: Decision | null; missions: Record<string, MissionMove[]> }) | null;
@@ -262,7 +273,7 @@ export interface PlayerView extends Common {
     /** Ready-made deals with each other team, written from this team's side. */
     suggestions: { to: Role; fromTerm: string; toTerm: string; fromText: string; toText: string }[];
     /** Pemula: the response behind each term and what it does, the same words every class reads; no team's numbers. */
-    choices: Record<string, { cardId: string; name: string; effects: EffectView[]; delayed: EffectView[] }>;
+    choices: Record<string, { cardId: string; name: string; effects: EffectView[]; delayed: EffectView[]; gamble: Gamble | null }>;
     maxPacts: number;
   } | null;
   /** End-of-session survey, from the debrief's Penutup on. */
@@ -282,6 +293,15 @@ function effectViews(effects: Effects): EffectView[] {
     .map(([stat, n]) => ({ stat, amount: n, label: STAT_NAME[stat], arrows: (n > 0 ? '▲' : '▼').repeat(Math.min(3, Math.abs(n))), up: n > 0, good: (stat === 'harga' || stat === 'keresahan') ? n < 0 : n > 0 }));
 }
 
+const isBribe = (card: PolicyCard) => card.tags.includes('lobi');
+
+/** Effects added up, a stat that ends on 0 left out by effectViews. */
+function addUp(...all: Effects[]): Effects {
+  const out: Effects = {};
+  for (const effects of all) for (const [stat, n] of Object.entries(effects) as [Stat, number][]) out[stat] = (out[stat] ?? 0) + n;
+  return out;
+}
+
 function cardView(game: GameState, role: Role, id: string): CardView {
   const card = getCard(id);
   const modifier = getCrisis(game.crisisId).modifier;
@@ -299,6 +319,7 @@ function cardView(game: GameState, role: Role, id: string): CardView {
     description: pemula ? '' : card.description,
     effects: effectViews(now),
     delayed: later.flatMap(d => effectViews(d.effects)),
+    gamble: pemula && isBribe(card) ? { berhasil: effectViews(addUp(now, RULES.suap.berhasil)), ketahuan: effectViews(addUp(now, RULES.suap.ketahuan)) } : null,
     playable: canPlay(game, role, id),
     requires: requires || null,
     note: notes.join('. ') || null,
@@ -404,7 +425,7 @@ function resultsView(room: Room): ResultsView | null {
     teams: s.results.teams.map(t => ({
       role: t.role,
       agendaName: getAgenda(t.agenda).name,
-      agendaDescription: getAgenda(t.agenda).description,
+      agendaDescription: missionText(t.agenda, game.mode),
       achieved: t.achieved,
       score: t.score,
       correctGuesses: t.correctGuesses,
@@ -593,7 +614,8 @@ export function playerView(room: Room, playerId: string, cache: ViewCache = newV
       // Counted like the board in the reveal: from what the crisis left, which is what the phone showed until now.
       const change = resolvedView && s.phase === 'tahun' && last
         ? last.statsAfter[resourceStat] - afterCrisis(game.log.at(-2)?.statsAfter ?? INITIAL_STATS, last.openingDeltas)[resourceStat] : null;
-      resource = { stat: resourceStat, label: STAT_NAME[resourceStat], value, change };
+      const pemulaChange = isPemula(game) ? change : null;
+      resource = { stat: resourceStat, label: STAT_NAME[resourceStat], value, change, why: pemulaChange === null ? null : noteOn(resourceStat, pemulaChange, last!) };
     }
     team = {
       role,
@@ -627,7 +649,10 @@ export function playerView(room: Room, playerId: string, cache: ViewCache = newV
     const add = (mine: PactTermId, theirs: PactTermId) =>
       suggestions.push({ to: PACT_TERMS[theirs].role, fromTerm: mine, toTerm: theirs, fromText: pactTermText(mine, crisisId), toText: pactTermText(theirs, crisisId) });
     if (mode === 'pemula' && game) {
-      for (const other of ROLES.filter(r => r !== role)) for (const [mine, theirs] of goodPairs(game, role, other)) add(mine, theirs);
+      // A promise already made comes before the choice so far: a second one of something else could not be kept.
+      const promised = s.pacts.filter(p => p.year === game.year && p.status === 'disepakati').map(p => (p.from === role ? p.fromTerm : p.to === role ? p.toTerm : null)).find(term => term);
+      const chosen = game.hands[role].find(id => slotTerm(role, id) === promised) ?? (room.members(role).some(p => s.proposals[p.id]) ? room.majority(role).cardId : null);
+      for (const other of ROLES.filter(r => r !== role)) for (const [mine, theirs] of goodPairs(game, role, other, chosen)) add(mine, theirs);
     } else {
       for (const deal of SUGGESTED_DEALS) {
         const [mine, theirs] = PACT_TERMS[deal.a].role === role ? [deal.a, deal.b] : PACT_TERMS[deal.b].role === role ? [deal.b, deal.a] : [null, null];
@@ -638,8 +663,8 @@ export function playerView(room: Room, playerId: string, cache: ViewCache = newV
     if (mode === 'pemula' && game) {
       for (const r of ROLES) {
         for (const cardId of game.hands[r]) {
-          const { name, effects, delayed } = cardView(game, r, cardId);
-          choices[slotTerm(r, cardId)] = { cardId, name, effects, delayed };
+          const { name, effects, delayed, gamble } = cardView(game, r, cardId);
+          choices[slotTerm(r, cardId)] = { cardId, name, effects, delayed, gamble };
         }
       }
     }
@@ -706,9 +731,13 @@ function missionView(onScreen: GameState, role: Role, yearEnd: boolean): Mission
     const stats = afterCrisis(earlier.at(-1)?.statsAfter ?? INITIAL_STATS, log.openingDeltas);
     const cardId = log.decisions[role].cardId;
     // A bribe that came out was never counted.
-    const counted = cardId && !(getCard(cardId).tags.includes('lobi') && !log.deltas.some(d => d.cause === 'lobi:berhasil'));
+    const counted = cardId && !(isBribe(getCard(cardId)) && !log.deltas.some(d => d.cause === 'lobi:berhasil'));
+    // One that worked last year still counted when this year's choices were made, even if it came out since.
+    const exposed = log.deltas.some(d => d.cause === 'lobi:terbongkarSusulan') ? 1 : 0;
+    const played = counted ? countCard(onScreen.counters, getCard(cardId), -1) : onScreen.counters;
     const counters = {
-      ...(counted ? countCard(onScreen.counters, getCard(cardId), -1) : onScreen.counters),
+      ...played,
+      lobiAman: played.lobiAman + exposed,
       hargaPernahBahaya: earlier.some(l => l.statsAfter.harga >= 7),
       kerjaPernahRendah: earlier.some(l => l.statsAfter.kerja <= 5),
     };
@@ -723,9 +752,19 @@ function missionPreviews(game: GameState, role: Role): Record<string, MissionMov
   const now = mission.goals(game.stats, game.counters);
   return Object.fromEntries(game.hands[role].map(id => {
     const card = getCard(id);
-    const stats = { ...game.stats };
-    applyDeltas(stats, (Object.entries(cardEffects(game, card).now) as [Stat, number][]).map(([stat, amount]) => ({ stat, amount, cause: id })));
-    return [id, missionMoves(now, mission.goals(stats, countCard(game.counters, card, 1)))];
+    const effects = cardEffects(game, card).now;
+    const moves = (all: Effects, counters: GameState['counters']) => {
+      const stats = { ...game.stats };
+      applyDeltas(stats, (Object.entries(all) as [Stat, number][]).map(([stat, amount]) => ({ stat, amount, cause: id })));
+      return missionMoves(now, mission.goals(stats, counters));
+    };
+    const played = countCard(game.counters, card, 1);
+    if (!isBribe(card)) return [id, moves(effects, played)];
+    // Nobody knows beforehand how a bribe goes, so the mission is told both ways.
+    return [id, [
+      ...moves(addUp(effects, RULES.suap.berhasil), played).map(m => ({ ...m, kalau: 'berhasil' as const })),
+      ...moves(addUp(effects, RULES.suap.ketahuan), game.counters).map(m => ({ ...m, kalau: 'ketahuan' as const })),
+    ]];
   }));
 }
 
@@ -733,11 +772,18 @@ function missionPreviews(game: GameState, role: Role): Record<string, MissionMov
 function choiceView(game: GameState, role: Role): NonNullable<PlayerView['team']>['choice'] {
   const log = game.log.at(-1);
   const cardId = log?.decisions[role].cardId;
-  if (!isPemula(game) || !log || !cardId) return null;
+  if (!isPemula(game) || !log) return null;
+  const did = (...causes: string[]) => effectViews(addUp(...log.deltas.filter(d => causes.includes(d.cause)).map(d => ({ [d.stat]: d.amount }))));
+  const susulan = role === 'pengusaha' ? did('lobi:terbongkarSusulan') : [];
+  if (!cardId) return susulan.length ? { effects: [], delayed: [], suap: null, susulan } : null;
   const cause = `kartu:${cardId}`;
-  const now: Effects = {};
-  for (const d of log.deltas) if (d.cause === cause) now[d.stat] = (now[d.stat] ?? 0) + d.amount;
-  return { effects: effectViews(now), delayed: game.pipeline.filter(e => e.cause === cause).flatMap(e => effectViews(e.effects)) };
+  const bribe = isBribe(getCard(cardId));
+  return {
+    effects: bribe ? did(cause, 'lobi:berhasil', 'lobi:terbongkar') : did(cause),
+    delayed: game.pipeline.filter(e => e.cause === cause).flatMap(e => effectViews(e.effects)),
+    suap: !bribe ? null : log.deltas.some(d => d.cause === 'lobi:berhasil') ? 'berhasil' : 'ketahuan',
+    susulan,
+  };
 }
 
 const GOOD_WHEN_UP: Partial<Record<Stat, number>> = { harga: -1, kerja: 1, kas: 1, kepercayaan: 1, keresahan: -1 };
@@ -749,8 +795,11 @@ function countryScore(cardId: string): number {
   return all.reduce((sum, fx) => sum + Object.entries(fx).reduce((a, [stat, n]) => a + (GOOD_WHEN_UP[stat as Stat] ?? 0) * (n ?? 0), 0), 0);
 }
 
-/** Pemula suggestions: the two pairings of this team's and the other team's responses best for the country. */
-function goodPairs(game: GameState, mine: Role, theirs: Role): [PactTermId, PactTermId][] {
-  const pairs = game.hands[mine].flatMap(a => game.hands[theirs].map(b => ({ a, b, score: countryScore(a) + countryScore(b) })));
+/**
+ * Pemula suggestions: the two pairings of this team's and the other team's responses best for the country.
+ * Once the team has chosen, it offers that choice: a ready-made deal should not cost it its own plan.
+ */
+function goodPairs(game: GameState, mine: Role, theirs: Role, chosen: string | null): [PactTermId, PactTermId][] {
+  const pairs = (chosen ? [chosen] : game.hands[mine]).flatMap(a => game.hands[theirs].map(b => ({ a, b, score: countryScore(a) + countryScore(b) })));
   return pairs.sort((x, y) => y.score - x.score).slice(0, 2).map(p => [slotTerm(mine, p.a), slotTerm(theirs, p.b)]);
 }

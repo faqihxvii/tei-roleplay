@@ -1,7 +1,7 @@
 import type { MissionGoal, MissionMove } from '../../../engine/src/content/missions';
 import type { PlayerView } from '../../../room/src/views';
 import { EffectIcon, EffectRow } from '../plain/Effects';
-import { upperFirst } from '../plain/words';
+import { lowerFirst, upperFirst } from '../plain/words';
 
 type Agenda = NonNullable<NonNullable<PlayerView['team']>['agenda']>;
 
@@ -16,18 +16,18 @@ export function MissionCard({ agenda, points }: { agenda: Agenda; points: number
   );
 }
 
-/** Progress, one line per part. `before` adds how far each part moved this year. */
-export function MissionProgress({ goals, before }: { goals: MissionGoal[]; before?: MissionGoal[] }) {
+/** Progress, one line per part. `before` adds how far each part moved this year, `why` what moved the team's own number. */
+export function MissionProgress({ goals, before, why }: { goals: MissionGoal[]; before?: MissionGoal[]; why?: { name: string; note: string } | null }) {
   if (!goals.length) return null;
   return (
     <ul className="mission-progress">
       {goals.map((goal, i) => {
-        const moved = before ? goal.value - before[i]!.value : 0;
+        const moved = before && !goal.lost ? goal.value - before[i]!.value : 0;
         const done = !goal.gap && !goal.lost;
         return (
           <li key={goal.name} className={goal.lost ? 'lost' : done ? 'done' : ''}>
             <EffectIcon kind={goal.lost ? 'buruk' : done ? 'baik' : 'misi'} />
-            <span><span className="sr-only">Misimu{done ? ', sudah tercapai' : ''}: </span>{goal.text}</span>
+            <span>{goal.lost ? 'Misi ' : 'Misi: '}{lowerFirst(goal.text)}{done && <span className="sr-only">, sudah tercapai</span>}{why?.name === goal.name && <small>{moved ? 'karena ' : ''}{why.note}</small>}</span>
             {moved !== 0 && <em>{moved > 0 ? 'naik' : 'turun'} {Math.abs(moved)}</em>}
             {goal.target !== null && <progress value={Math.min(goal.value, goal.target)} max={goal.target} aria-hidden="true" />}
           </li>
@@ -37,9 +37,16 @@ export function MissionProgress({ goals, before }: { goals: MissionGoal[]; befor
   );
 }
 
-const WAY = { maju: 'maju', mundur: 'mundur', aman: 'tetap aman' } as const;
+const WAY = { maju: 'maju', mundur: 'mundur', aman: 'tetap aman', gagal: 'bisa gagal permanen' } as const;
 
-/** What a choice does to the mission, as rows of an effects list. */
-export function MissionRows({ moves }: { moves: MissionMove[] | undefined }) {
-  return moves?.map(m => <EffectRow key={m.text} kind={m.way === 'mundur' ? 'buruk' : 'misi'}>{upperFirst(`misimu ${WAY[m.way]}: ${m.text}`)}</EffectRow>);
+/** What a choice does to the mission, as rows of an effects list. `kalau` says when: a bribe may go either way. */
+export function MissionRows({ moves, kalau = true }: { moves: MissionMove[] | undefined; kalau?: boolean }) {
+  // One part closer and another further: said as one verdict, since both parts are needed.
+  const tie = moves?.length === 2 && moves[0]!.kalau === moves[1]!.kalau && moves.some(m => m.way === 'maju') && moves.some(m => m.way === 'mundur');
+  if (tie) return <EffectRow kind="buruk">{upperFirst(`${kalau && moves[0]!.kalau ? `kalau ${moves[0]!.kalau}, ` : ''}misimu tetap belum tercapai: ${moves.map(m => m.text).join(', ')}`)}</EffectRow>;
+  return moves?.map(m => (
+    <EffectRow key={`${m.kalau}${m.text}`} kind={m.way === 'mundur' || m.way === 'gagal' ? 'buruk' : 'misi'}>
+      {upperFirst(`${kalau && m.kalau ? `kalau ${m.kalau}, ` : ''}misimu ${WAY[m.way]}: ${m.text}`)}
+    </EffectRow>
+  ));
 }

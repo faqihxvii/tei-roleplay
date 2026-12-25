@@ -24,7 +24,7 @@ test('changes read as one short phrase, grouped by verb', () => {
 test('good and bad stand apart, and private numbers are named from the reader\'s side', () => {
   const changes = [{ stat: 'harga', amount: 1 }, { stat: 'modal', amount: 2 }, { stat: 'keresahan', amount: -1 }] as const;
   assert.deepEqual(goodAndBad(changes, 'pengusaha'), { good: 'Modalmu naik banyak, keresahan turun', bad: 'Harga naik' });
-  assert.equal(goodAndBad(changes, 'buruh').good, 'Modal Pengusaha naik banyak, keresahan turun');
+  assert.equal(goodAndBad(changes, 'buruh').good, 'Keresahan turun');
   for (const role of ROLES) {
     const own = OWN_RESOURCE[role];
     if (own) assert.equal(PRIVATE_NAME[own as keyof typeof PRIVATE_NAME].owner, role);
@@ -72,7 +72,7 @@ test('the effects list says good or bad in words too, and never comes out empty'
   const html = (props: Parameters<typeof Effects>[0]) => renderToStaticMarkup(createElement(Effects, props)).replace(/<svg.*?<\/svg>/g, '').replace(/<[^>]+>/g, '|').replace(/\|+/g, '|');
   assert.equal(html({ now: [{ stat: 'harga', amount: -1 }, { stat: 'kas', amount: -2 }], later: [{ stat: 'kerja', amount: 1 }] }), '|Baik: |Harga turun|Buruk: |Kas turun banyak|Nanti: |Tahun depan: lapangan kerja naik|');
   assert.match(html({ now: [], later: [{ stat: 'kerja', amount: 1 }], lastYear: true }), /setelah permainan selesai/);
-  assert.equal(html({ now: [] }), '|Tidak mengubah apa-apa|');
+  assert.equal(html({ now: [] }), '|Tidak mengubah negara|');
 });
 
 test('the index and ending wait for the projector like the board does', () => {

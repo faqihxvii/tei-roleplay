@@ -1,12 +1,15 @@
 import type { ReactNode } from 'react';
 import type { DebriefView } from '../../../room/src/debrief';
-import type { PlayerView } from '../../../room/src/views';
+import { ROLE_LABEL } from '../../../engine/src/content/roles';
+import type { PlayerView, ResultsView } from '../../../room/src/views';
 import { endExpression, type Expression } from '../art';
 import { AnimatedNumber, SlideIn } from '../motion';
 import { QuizForm, QuizMine } from '../Quiz';
+import { scoreParts } from '../score';
 import { FaceCard, RoleMark, RoleName } from '../shared';
 import { SurveyForm, SurveyThanks } from '../Survey';
 import { changeWord, COLLAPSE_LABEL, ENDING_LABEL, INDICATOR_LABEL, signed } from '../text';
+import { upperFirst } from '../plain/words';
 import { Screen } from './Screen';
 import type { Send } from './types';
 import { useTitleFocus } from './year/useTitleFocus';
@@ -22,6 +25,9 @@ export function ResultsScreen({ view, send }: { view: PlayerView; send: Send }) 
 
   switch (d?.section) {
     case 'garisWaktu':
+      // The projector asks the class to pick a point; the phone would only show the next section early.
+      if (view.options.mode === 'pemula') return <LookUp view={view} expression="panik">Tahun mana yang paling banyak berubah?</LookUp>;
+      return <ChainScreen view={view} d={d} />;
     case 'sebab':
       return <ChainScreen view={view} d={d} />;
     case 'agenda':
@@ -51,6 +57,19 @@ function LookUp({ view, expression, children }: { view: PlayerView; expression?:
   );
 }
 
+/** The projector's sum (scoreParts) in words, with only the lines that count for this team. */
+export function scoreLines(team: ResultsView['teams'][number], results: ResultsView, points: PlayerView['points'], missionNote?: string): [string, number, string?][] {
+  const { misi, negara } = scoreParts(team, results, points);
+  const mission: [string, number, string?] = [team.achieved ? 'Misi tercapai' : 'Misi belum tercapai', misi, missionNote];
+  if (results.oknum?.role === team.role) return [mission];
+  return [
+    mission,
+    [ENDING_LABEL[results.ending], negara],
+    ...(team.pactsKept ? [[`Janji ditepati ${team.pactsKept} kali`, team.pactsKept * points.pactKept] as [string, number]] : []),
+    ...(team.pactsBroken ? [[`Janji diingkari ${team.pactsBroken} kali`, team.pactsBroken * points.pactBroken] as [string, number]] : []),
+  ];
+}
+
 /** Pemula: the place, then the sum the goal bar has been keeping all game, line by line. */
 function PlainScore({ view }: { view: PlayerView }) {
   const results = view.results!;
@@ -62,12 +81,9 @@ function PlainScore({ view }: { view: PlayerView }) {
   const place = 1 + results.teams.filter(t => t.score > mine.score).length;
   const shared = results.teams.some(t => t.role !== role && t.score === mine.score);
   const collapsed = results.collapses.length > 0;
-  const lines: [string, number, string?][] = [
-    [mine.achieved ? 'Misi tercapai' : 'Misi belum tercapai', mine.achieved ? points.agenda : 0, agenda?.mission?.goals.map(g => g.text).join('. ')],
-    [ENDING_LABEL[results.ending], points.bonus[results.ending]],
-    ...(mine.pactsKept ? [[`Janji ditepati ${mine.pactsKept} kali`, mine.pactsKept * points.pactKept] as [string, number]] : []),
-    ...(mine.pactsBroken ? [[`Janji diingkari ${mine.pactsBroken} kali`, mine.pactsBroken * points.pactBroken] as [string, number]] : []),
-  ];
+  const lines = scoreLines(mine, results, points, agenda?.mission?.goals.map(g => g.text).join('. '));
+  // A hidden Oknum is the only team that scores in a collapse.
+  const scoringOknum = results.oknum && results.teams.some(t => t.role === results.oknum!.role && t.score > 0) ? results.oknum.role : null;
   return (
     <Screen
       title={collapsed ? 'Negara runtuh' : place > 1 ? `Timmu peringkat ${place} dari ${results.teams.length}` : shared ? 'Seri, timmu juara bersama!' : 'Timmu menang!'}
@@ -77,8 +93,7 @@ function PlainScore({ view }: { view: PlayerView }) {
         {collapsed ? (
           <>
             {results.collapses.map(c => <p key={c} className="font-bold">{COLLAPSE_LABEL[c]}.</p>)}
-            {/* A hidden Oknum is the only team that scores in a collapse. */}
-            <p>{mine.score ? 'Misi Oknum berhasil. Tim lain 0 poin.' : 'Poin hangus. Semua tim 0 poin.'}</p>
+            <p>{mine.score ? 'Misi Oknum berhasil. Tim lain 0 poin.' : scoringOknum ? `Timmu 0 poin. ${ROLE_LABEL[scoringOknum]} ternyata Oknum, dan misinya berhasil.` : 'Tidak ada yang menang. Semua tim 0 poin.'}</p>
           </>
         ) : (
           <dl className="score-sum">
@@ -90,7 +105,7 @@ function PlainScore({ view }: { view: PlayerView }) {
         <p className="score-total"><span>Total</span><strong><AnimatedNumber value={mine.score} /></strong></p>
       </FaceCard>
       {view.debrief?.titles.filter(t => t.role === role).map(t => (
-        <p key={t.title} className="callout"><strong>{t.title}</strong><br />{t.reason}</p>
+        <p key={t.title} className="callout"><strong>{t.title}</strong>{collapsed && ', tanpa poin'}<br />{t.reason}</p>
       ))}
     </Screen>
   );
@@ -151,19 +166,20 @@ function AgendaScreen({ view, d }: { view: PlayerView; d: DebriefView }) {
   const latest = shown.at(-1);
   // Pemula has no guessing phase.
   const guessed = view.options.mode !== 'pemula';
-  if (!latest) return <LookUp view={view}>Agenda rahasia dibuka satu per satu.{guessed && ' Tebakan timmu benar?'}</LookUp>;
+  const word = guessed ? 'agenda' : 'misi';
+  if (!latest) return <LookUp view={view}>{upperFirst(word)} rahasia dibuka satu per satu.{guessed && ' Tebakan timmu benar?'}</LookUp>;
   const verdict = (a: DebriefView['agendas'][number]) => {
-    if (a.role === role) return 'Agenda timmu';
+    if (a.role === role) return `${upperFirst(word)} timmu`;
     if (!guessed) return null;
     const mine = a.guesses.find(g => g.by === role);
     return mine?.guess ? (mine.correct ? 'Tebakan timmu benar' : 'Tebakan timmu salah') : 'Timmu tidak menebak';
   };
   return (
     <Screen title={latest.agendaName}>
-      <SlideIn key={latest.role} className="screen-fill">
+      <SlideIn key={latest.role} className={guessed ? 'screen-fill' : 'mission-reveal'}>
         <FaceCard role={latest.role} expression={latest.achieved ? 'senang' : 'marah'} tint="peran">
           <RoleName role={latest.role} />
-          <p>{latest.agendaDescription}</p>
+          <p className={guessed ? '' : 'mission-words'}>{latest.agendaDescription}</p>
           <p><strong className={latest.achieved ? 'text-success' : 'text-danger'}>{latest.achieved ? '✓ Tercapai' : '✗ Gagal'}</strong></p>
           {verdict(latest) && <p className="callout">{verdict(latest)}</p>}
         </FaceCard>

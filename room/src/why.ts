@@ -1,6 +1,7 @@
 import { ROLE_LABEL } from '../../engine/src/content/roles';
 import { getCard } from '../../engine/src/content/policies';
-import { INDICATORS, type Indicator, type Role, type Stats, type YearLog } from '../../engine/src/types';
+import { INDICATORS, type Indicator, type Role, type Stat, type Stats, type YearLog } from '../../engine/src/types';
+import { SUAP } from './content/suap';
 import { inDanger, worse } from './debrief';
 import { cardLabel, causeLabel } from './labels';
 
@@ -19,7 +20,7 @@ export interface WhyLine {
 
 export interface YearWhy {
   lines: WhyLine[];
-  /** For the meters that moved but did not fit in `lines`: what moved them, to follow "karena". */
+  /** For every meter that moved, or was pushed both ways: see noteOn. */
   notes: Partial<Record<Indicator, string>>;
 }
 
@@ -36,6 +37,12 @@ interface Source {
 
 const lowerFirst = (text: string) => text[0]!.toLowerCase() + text.slice(1);
 const upperFirst = (text: string) => text[0]!.toUpperCase() + text.slice(1);
+
+/** The country's own rules, short enough to stand beside a team's name. */
+const RULE_NAME: Record<string, string> = {
+  'sistem:bebanRutin': 'belanja rutin', 'sistem:inflasiBawaan': 'bunga rendah', 'sistem:hargaTinggi': 'harga tinggi', 'sistem:inflasiTabungan': 'harga tinggi',
+  'sistem:pengangguran': 'pengangguran', 'sistem:tidakPercaya': 'kepercayaan rendah', 'sistem:labaUsaha': 'laba usaha', 'sistem:gaji': 'gaji',
+};
 
 /** A bribe that worked is one choice to the class: its cost to Kas belongs to the response itself. */
 const ownCause = (cause: string, log: YearLog) =>
@@ -58,8 +65,8 @@ function sourceOf(cause: string): Source {
     }
     case 'krisis': return { cause: 'Krisisnya belum selesai', short: 'krisis', who: 'krisis', roles: [] };
     case 'lobi': {
-      const text = id === 'terbongkarSusulan' ? 'suap Pengusaha tahun lalu terbongkar' : 'suap Pengusaha terbongkar';
-      return { cause: upperFirst(text), short: text, who: text, roles: ['pengusaha'] };
+      const text = SUAP[cause]!;
+      return { cause: text, short: lowerFirst(text), who: lowerFirst(text), roles: ['pengusaha'] };
     }
     default: {
       const text = causeLabel(cause);
@@ -68,35 +75,51 @@ function sourceOf(cause: string): Source {
   }
 }
 
-/** What did most of one meter's change. Two sources are named when neither did more than half of it. */
-function mainSource(stat: Indicator, net: number, log: YearLog): Source | null {
+/** Everything that pushed one number up (`sign` 1) or down (−1), the strongest first. */
+function pushes(stat: Stat, sign: number, log: YearLog): [cause: string, amount: number][] {
   const sums = new Map<string, number>();
   for (const delta of log.deltas) {
-    if (delta.stat !== stat || Math.sign(delta.amount) !== Math.sign(net)) continue;
+    if (delta.stat !== stat || Math.sign(delta.amount) !== sign) continue;
     const cause = ownCause(delta.cause, log);
     sums.set(cause, (sums.get(cause) ?? 0) + Math.abs(delta.amount));
   }
-  const ranked = [...sums].sort((a, b) => b[1] - a[1]);
+  return [...sums].sort((a, b) => b[1] - a[1]);
+}
+
+/** What did most of one number's change. Two sources are named when neither did more than half of it, and "lainnya" when there were more. */
+function mainSource(stat: Stat, net: number, log: YearLog): Source | null {
+  const ranked = pushes(stat, Math.sign(net), log);
   const [first, second] = ranked;
   if (!first) return null;
   const top = sourceOf(first[0]);
   const next = second && sourceOf(second[0]);
   const total = ranked.reduce((sum, [, amount]) => sum + amount, 0);
   if (!next?.who || !top.who || next.who === top.who || first[1] * 2 > total) return top;
-  const both = `${top.who} dan ${next.who}`;
+  const both = ranked.length > 2 ? `${top.who}, ${next.who}, dan lainnya` : `${top.who} dan ${next.who}`;
   return { cause: upperFirst(both), short: both, who: both, roles: [...new Set([...top.roles, ...next.roles])] };
+}
+
+/**
+ * What moved one number, to follow "karena". One that ended level although it was pushed both ways says
+ * on its own who raised it and who lowered it: that is when a team wonders what became of its choice.
+ */
+export function noteOn(stat: Stat, net: number, log: YearLog): string | null {
+  if (net) return mainSource(stat, net, log)?.short ?? null;
+  const [up, down] = [1, -1].map(sign => pushes(stat, sign, log)[0]).map(p => p && (RULE_NAME[p[0]] ?? sourceOf(p[0]).who));
+  if (!up || !down) return null;
+  return up === down ? `${upperFirst(up)} menaikkan lalu menurunkan` : `${upperFirst(up)} menaikkan, ${down} menurunkan`;
 }
 
 /** `before` is the board as teams decided: last year's end plus this year's crisis. */
 export function yearWhy(log: YearLog, before: Stats): YearWhy {
-  const groups = new Map<string, WhyLine & { short: string; weight: number }>();
+  const groups = new Map<string, WhyLine & { weight: number }>();
   for (const stat of INDICATORS) {
     const amount = log.statsAfter[stat] - before[stat];
     const source = amount ? mainSource(stat, amount, log) : null;
     if (!source) continue;
     const good = !worse(stat, amount);
     const key = `${good}|${source.cause}`;
-    const group = groups.get(key) ?? { good, changes: [], cause: source.cause, roles: source.roles, short: source.short, weight: 0 };
+    const group = groups.get(key) ?? { good, changes: [], cause: source.cause, roles: source.roles, weight: 0 };
     group.changes.push({ stat, amount });
     // A meter that got worse and stands in danger is told first, however small the step.
     group.weight += Math.abs(amount) + (!good && inDanger(stat, log.statsAfter[stat]) ? 10 : 0);
@@ -104,7 +127,10 @@ export function yearWhy(log: YearLog, before: Stats): YearWhy {
   }
   const ranked = [...groups.values()].sort((a, b) => b.weight - a.weight);
   const notes: YearWhy['notes'] = {};
-  for (const group of ranked.slice(MAX_WHY_LINES)) for (const { stat } of group.changes) notes[stat] = group.short;
+  for (const stat of INDICATORS) {
+    const note = noteOn(stat, log.statsAfter[stat] - before[stat], log);
+    if (note) notes[stat] = note;
+  }
   const lines = ranked.slice(0, MAX_WHY_LINES).map(({ good, changes, cause, roles }) =>
     ({ good, changes: changes.sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount)), cause, roles }));
   return { lines, notes };

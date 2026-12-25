@@ -39,11 +39,16 @@ const DEBRIEF_TITLE: Record<DebriefSection, string> = {
   hasil: 'Hasil akhir', garisWaktu: 'Garis waktu', sebab: 'Sebab dan akibat', agenda: 'Buka agenda', diskusi: 'Diskusi', duniaNyata: 'Di dunia nyata', kuis: 'Kuis akhir', penutup: 'Penutup',
 };
 
+/** Pemula calls a team's secret goal its mission, everywhere. */
+const debriefTitle = ({ debrief, options }: PlayerView) =>
+  (debrief?.section === 'agenda' && options.mode === 'pemula' ? 'Buka misi' : DEBRIEF_TITLE[debrief?.section ?? 'hasil']);
+
 function PhoneHeader({ view, now, onCards }: { view: PlayerView; now: () => number; onCards?: () => void }) {
   const title = view.phase === 'tahun' && view.step ? stepTitle({ step: view.step, year: view.year, practice: view.practice })
-    : view.phase === 'briefing' ? 'Kartu peran' : view.phase === 'tebak' ? 'Tebak agenda' : view.phase === 'selesai' ? DEBRIEF_TITLE[view.debrief?.section ?? 'hasil'] : `Ruangan ${view.code}`;
+    : view.phase === 'briefing' ? 'Kartu peran' : view.phase === 'tebak' ? 'Tebak agenda' : view.phase === 'selesai' ? debriefTitle(view) : `Ruangan ${view.code}`;
   // Before the briefing teams can still change, and after the game there is nothing left to seal.
   const isJubir = view.team && view.me.isSpokesperson && view.phase !== 'gabung' && view.phase !== 'selesai';
+  // The projector shows the same rail; Pemula's phone needs the room.
   const rail = view.phase === 'tahun' && view.step && <StepRail at={YEAR_RAIL[railIndex(view.step)]!} steps={YEAR_RAIL.filter(name => name !== 'Negosiasi' || view.negosiasi)} />;
   const cards = onCards && view.team && (
     <button type="button" className="team-button" aria-label={`Kartu tim, ${ROLE_CODE[view.team.role]}`} aria-haspopup="dialog" onClick={onCards}>
@@ -54,16 +59,13 @@ function PhoneHeader({ view, now, onCards }: { view: PlayerView; now: () => numb
   if (view.options.mode === 'pemula' && view.phase !== 'selesai') {
     return (
       <header className="phone-head goal-head">
-        {rail}
-        <div className="phone-head-row">
-          <GoalLine />
-          <Timer endsAt={view.phaseEndsAt} pausedMs={view.pausedMs} now={now} />
-          {cards}
-        </div>
+        <GoalLine />
         <div className="goal-where">
           <p>{title}</p>
-          {isJubir && <span className="tag">Kamu Jubir</span>}
+          {isJubir && <span className="tag">Jubir</span>}
         </div>
+        <Timer endsAt={view.phaseEndsAt} pausedMs={view.pausedMs} now={now} />
+        {cards}
         {view.phase === 'tahun' && view.team && <GoalPoints view={view} now={now} />}
       </header>
     );

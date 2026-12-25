@@ -189,6 +189,8 @@
   --svg-text-sm: 12px;
   --svg-text-md: 17px;
   --svg-text-lg: 20px;
+  --svg-text-xl: 28px;
+  --svg-text-2xl: 35px;
   /* Role colours come from engine/src/content/roles.ts, set per element as --role and --role-ink. */
 }
 

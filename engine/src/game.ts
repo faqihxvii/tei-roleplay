@@ -211,7 +211,7 @@ export function resolveYear(state: GameState, decisions: YearDecisions, options:
   // 2. Card effects, all at once.
   const investigated = masyarakatCard?.tags.includes('investigasi') ?? false;
   if (investigated && s.lobiTersembunyi === s.year - 1) {
-    add({ modal: -3, kepercayaan: -2, keresahan: 1 }, 'lobi:terbongkarSusulan');
+    add(RULES.suap.ketahuanSusulan, 'lobi:terbongkarSusulan');
     s.counters.lobiAman--;
     s.counters.lobiDibongkarWarga++;
     events.push('Investigasi warga membongkar Lobi tahun lalu');
@@ -235,11 +235,11 @@ export function resolveYear(state: GameState, decisions: YearDecisions, options:
       s.counters.lobiDimainkan++;
       const exposedByMedia = !preview && rng.next() < RULES.lobiMediaChance;
       if (investigated || exposedByMedia) {
-        add({ modal: -2, kepercayaan: -2, keresahan: 1 }, 'lobi:terbongkar');
+        add(RULES.suap.ketahuan, 'lobi:terbongkar');
         if (investigated) s.counters.lobiDibongkarWarga++;
         events.push(investigated ? 'Lobi dibongkar warga' : 'Lobi dibongkar media');
       } else {
-        add({ modal: 3, kas: -2 }, 'lobi:berhasil');
+        add(RULES.suap.berhasil, 'lobi:berhasil');
         s.counters.lobiAman++;
         s.lobiTersembunyi = s.year;
       }

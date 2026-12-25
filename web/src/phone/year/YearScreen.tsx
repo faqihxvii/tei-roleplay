@@ -26,7 +26,8 @@ function StepScreen({ view, send, now }: StepProps) {
 function Coach({ view }: { view: PlayerView }) {
   if (!view.practice) return null;
   const coach = coachFor(view.step!, view.options.mode === 'pemula');
-  const words = view.me.isSpokesperson && coach.spokesperson ? coach.spokesperson : coach.phone;
+  // Nothing left to hold once it is sealed.
+  const words = view.options.mode === 'pemula' && view.decision?.locked ? '' : view.me.isSpokesperson && coach.spokesperson ? coach.spokesperson : coach.phone;
   return (
     <aside className="callout plain coach" role="note">
       <strong>Latihan, tidak dihitung.</strong> {words}

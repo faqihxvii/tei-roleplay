@@ -29,8 +29,8 @@ function PemulaBriefing({ view, onQuiz }: { view: PlayerView; onQuiz?: () => voi
     >
       <ol className="card how-to">
         {[
-          'Tiap tahun ada krisis. Pilih satu tindakan.',
-          <>Di akhir: misi tercapai <strong>+{agenda}</strong> poin, negara bertahan <strong>+{bonus.bertahan}</strong>, sejahtera <strong>+{bonus.sejahtera}</strong>.</>,
+          'Tiap tahun ada krisis. Tim memilih satu tindakan, Jubir (juru bicara) mengesahkannya.',
+          <>Poin dari dua hal: misi tercapai <strong>+{agenda}</strong>, negara bertahan <strong>+{bonus.bertahan}</strong> atau sejahtera <strong>+{bonus.sejahtera}</strong>.</>,
           <>Negara runtuh: semua tim <strong>0</strong>.</>,
         ].map((text, i) => <li key={i}><span className="slot" aria-hidden="true">{i + 1}</span><p>{text}</p></li>)}
       </ol>

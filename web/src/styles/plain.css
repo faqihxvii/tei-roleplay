@@ -7,13 +7,14 @@
   /* ---------- needle meters (PlainMeter, PlainMeters) ---------- */
   .plain-meters { display: grid; gap: var(--spacing-3); }
   .plain-meters-key { font-size: var(--text-sm); line-height: var(--leading-snug); color: var(--color-muted); }
-  .plain-meter { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--spacing-1) var(--spacing-3); font-size: var(--text-sm); line-height: var(--leading-snug); }
+  .plain-meter { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--spacing-1) var(--spacing-3); font-size: var(--text-sm); line-height: var(--leading-snug); }
   .plain-meter-name { font-weight: var(--font-weight-semibold); }
   .plain-meter-word { grid-area: 1 / 2; font-weight: var(--font-weight-bold); text-align: right; }
   .plain-meter.aman .plain-meter-word { color: var(--color-success); }
   .plain-meter.waspada .plain-meter-word { color: var(--color-warning); }
   .plain-meter:is(.bahaya, .kolaps) .plain-meter-word { color: var(--color-danger); }
   .plain-meter-note { grid-column: 1 / -1; color: var(--color-muted); }
+  .plain-meter-note.warn { font-weight: var(--font-weight-bold); color: var(--color-danger); }
 
   /* Danger is striped, the cell before it is the warning, the rest is safe. The
      solid cap at the bad end is where the country falls. */
@@ -32,7 +33,8 @@
 
   .plain-meter-bar > i { position: absolute; top: 50%; background: var(--neutral-900); transform: translate(-50%, -50%); }
   .plain-meter-needle { left: var(--meter-to); width: 6px; height: 1.75rem; border-radius: var(--radius-small); box-shadow: 0 0 0 2px var(--neutral-0); animation: plain-needle var(--duration-base) var(--ease-paper); }
-  .plain-meter-was { left: var(--meter-from); width: 2px; height: 1.5rem; }
+  /* Where it came from: a dot, so it never looks like a second needle. */
+  .plain-meter-was { left: var(--meter-from); width: 8px; height: 8px; border-radius: var(--radius-full); }
   .plain-meter-bar > .plain-meter-line { left: var(--meter-left); width: var(--meter-span); height: 2px; transform: translateY(-50%); }
   @keyframes plain-needle { from { left: var(--meter-from); } }
 
@@ -46,8 +48,11 @@
   /* ---------- consequences in words (Effects, EffectRow) ---------- */
   .plain-effects { display: grid; gap: var(--spacing-1); font-size: var(--text-sm); line-height: var(--leading-snug); text-align: left; }
   .plain-effect { display: flex; align-items: flex-start; gap: var(--spacing-2); color: var(--color-muted); }
+  /* Never one last word or number alone on a line. */
+  .plain-effect > span { text-wrap: balance; }
   .plain-effect.baik { color: var(--color-success); }
   .plain-effect.buruk { color: var(--color-danger); }
+  .plain-effect.mungkin { color: var(--color-copy); }
   .plain-effect.misi { color: var(--color-warning); font-weight: var(--font-weight-semibold); }
   .plain-icon { flex: none; width: 1.125em; height: 1.125em; }
 }

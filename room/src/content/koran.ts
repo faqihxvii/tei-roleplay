@@ -329,7 +329,7 @@ export const HEADLINES: Record<HeadlineTag, string[]> = {
   kepercayaan_naik: [
     'Survei: Warga Mulai Percaya Lagi; Pemerintah Curiga Surveinya Salah Hitung',
     'Kepercayaan Publik Naik; Baliho Terima Kasih Langsung Dipasang Pakai Uang Rakyat',
-    'Pemerintah Menepati Janji; Warga Panik, Mengira Ada Pemilu Mendadak',
+    'Pemerintah Tiba-tiba Rajin; Warga Panik, Mengira Ada Pemilu Mendadak',
     'Kepercayaan Pulih Pelan-pelan, Seperti Sinyal di Puncak Gunung saat Hujan',
     'Kebijakan Masuk Akal Disambut Tepuk Tangan Ragu-ragu dan Banyak Tangkapan Layar',
     'Rapor Pemerintah Membaik; Rakyat Sebagai Wali Kelas Masih Menahan Tanda Tangan',

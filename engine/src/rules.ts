@@ -7,6 +7,12 @@ export const RULES = {
   bebanRutinKas: 1,
   /** Chance a successful lobby is exposed by the press in the same year: a 1 on a six-sided die. */
   lobiMediaChance: 1 / 6,
+  /** What a bribe does on top of its own card: it works, it is caught this year, or it comes out a year later. */
+  suap: {
+    berhasil: { modal: 3, kas: -2 },
+    ketahuan: { modal: -2, kepercayaan: -2, keresahan: 1 },
+    ketahuanSusulan: { modal: -3, kepercayaan: -2, keresahan: 1 },
+  },
   /** Rakyat stays restless: Keresahan only falls through cards, never on its own. */
   keresahanTurunSaatAman: false,
   /** Prices creep up by 1 every year while the policy rate sits below this level. */

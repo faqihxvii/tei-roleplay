@@ -1,6 +1,7 @@
 import type { PlayerView } from '../../../room/src/views';
-import { endingAt } from '../../../engine/src/scoring';
+import { isOknum } from '../promises';
 import { shownNow, useReveal } from '../reveal';
+import { indexFor } from '../score';
 import { signed } from '../text';
 
 /** Mode Pemula's goal, on every screen until the game is over. */
@@ -8,11 +9,8 @@ export function GoalLine() {
   return <p className="goal-line"><span>Jaga negara sampai tahun 5.</span> <span>Poin terbanyak menang.</span></p>;
 }
 
-/** The lowest index that ends well enough, straight from the engine's own scale. */
-const indexFor = (ending: 'sejahtera' | 'bertahan') => Array.from({ length: 11 }, (_, i) => i).find(i => endingAt(i) === ending)!;
-
 /**
- * "Kalau selesai sekarang": each source of points as the engine would count it now. During Hasil
+ * "Perkiraan poin akhir": each source of points as the engine would count it now. During Hasil
  * nothing here may run ahead of the projector, so every part waits for its turn.
  */
 export function GoalPoints({ view, now }: { view: PlayerView; now: () => number }) {
@@ -22,8 +20,8 @@ export function GoalPoints({ view, now }: { view: PlayerView; now: () => number 
   const { points } = view;
   if (index === null || !ending || !team.agenda) return null;
   // Only the hidden Oknum gains from a fall, and nothing else counts for it (scoring.ts).
-  const oknum = team.agenda.name === 'Oknum';
-  if (ending === 'kolaps') return <p className="goal-over">Negara runtuh. {oknum ? `Misimu: +${points.agenda} poin.` : 'Semua tim 0 poin.'}</p>;
+  const oknum = isOknum(view);
+  if (ending === 'kolaps') return <p className="goal-over">Negara runtuh. {oknum ? `Misimu: +${points.agenda} poin.` : view.options.oknum ? 'Timmu 0 poin.' : 'Semua tim 0 poin.'}</p>;
 
   const mission = team.agenda.mission;
   const waiting = view.step === 'pengungkapan' && !progress.board && mission?.before;
@@ -40,23 +38,29 @@ export function GoalPoints({ view, now }: { view: PlayerView; now: () => number 
   const next = ending === 'sejahtera' ? 'sejahtera'
     : ending === 'bertahan' ? `sejahtera di ${indexFor('sejahtera')}: +${points.bonus.sejahtera}`
       : `bertahan di ${indexFor('bertahan')}: +${points.bonus.bertahan}`;
-  const missionNote = !achieved ? (goals.some(g => g.lost) ? 'gagal' : `tercapai: +${points.agenda}`) : goals.some(g => g.gap) ? 'terancam' : 'sejauh ini';
+  // A mission checked at every year's end fails on this board, but this year can still save it.
+  const atRisk = achieved && goals.some(g => g.everyYear && g.gap);
+  // Never "0" while it can still come: that read as points taken away.
+  const [missionName, missionNote] = goals.some(g => g.lost) ? ['Misi gagal', '0 poin']
+    : !achieved ? ['Misi belum', `tercapai: +${points.agenda}`] : atRisk ? ['Misi belum', `aman: +${points.agenda}`] : [`Misi: +${points.agenda}`, 'sejauh ini'];
   return (
     <section className="goal-points" aria-label="Poin kalau selesai sekarang">
-      <p className="goal-points-label">Kalau selesai sekarang</p>
+      <p className="goal-points-label">Perkiraan poin akhir</p>
       <dl>
-        <Cell name="Misi" value={achieved ? points.agenda : 0} note={missionNote} />
-        <Cell name={`Negara ${index}/10`} value={oknum ? 0 : country} note={oknum ? 'bukan poinmu' : next} />
-        {!oknum && kept + broken > 0 && <Cell name="Janji" value={promises} note="sejauh ini" />}
+        <Cell title={missionName!} value={achieved && !atRisk ? points.agenda : 0} note={missionNote!} />
+        <Cell title={`Negara ${index}/10: ${pointsText(oknum ? 0 : country)}`} value={oknum ? 0 : country} note={oknum ? 'bukan poinmu' : next} />
+        {!oknum && kept + broken > 0 && <Cell title={`Janji: ${pointsText(promises)}`} value={promises} note="sejauh ini" />}
       </dl>
     </section>
   );
 }
 
-function Cell({ name, value, note }: { name: string; value: number; note: string }) {
+const pointsText = (value: number) => (value ? signed(value) : '0');
+
+function Cell({ title, value, note }: { title: string; value: number; note: string }) {
   return (
     <div className={`goal-cell${value > 0 ? ' plus' : value < 0 ? ' minus' : ''}`}>
-      <dt>{name}: {value ? signed(value) : '0'}</dt>
+      <dt>{title}</dt>
       <dd>{note}</dd>
     </div>
   );

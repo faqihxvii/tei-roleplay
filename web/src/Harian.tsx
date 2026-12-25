@@ -37,7 +37,7 @@ export function HarianCard({ page, onLike }: { page: FrontPage; onLike?: () => v
       <div className="harian-body">
         <p className="harian-from">Harian TEI, baru saja terbit</p>
         <h2 className="card-title">{page.headline}</h2>
-        <p className="harian-sub">{page.subheadline}</p>
+        {page.subheadline && <p className="harian-sub">{page.subheadline}</p>}
         {onLike && <PostStats post={lead} onLike={onLike} />}
       </div>
     </article>
@@ -48,7 +48,7 @@ export function HarianCard({ page, onLike }: { page: FrontPage; onLike?: () => v
 export function PostBubble({ post, index = 0, stats = true, onLike }: { post: Post; index?: number; stats?: boolean; onLike?: () => void }) {
   const official = post.account.kind === 'pejabat';
   return (
-    <SlideIn delay={0.2 + index * 0.15}>
+    <SlideIn delay={0.2 + Math.min(index, 3) * 0.12}>
       <article className={`bubble${post.promoted ? ' promoted' : index % 2 === 0 ? ' soft' : ''}`}>
         <p className="bubble-head">
           <strong>@{post.account.handle}</strong>

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { getAgenda } from '../../engine/src/content/agendas';
-import { getCard } from '../../engine/src/content/policies';
+import { ALL_CRISIS_CARDS } from '../../engine/src/content/crises';
+import { getCard, responseCardsFor } from '../../engine/src/content/policies';
 import { plainName } from '../../engine/src/content/plain';
 import { CRISIS_PROBLEMS } from '../../engine/src/content/problems';
 import { canPlay } from '../../engine/src/game';
@@ -475,6 +476,9 @@ test('Year 0 runs on a throwaway country and leaves the real game untouched', ()
   const real = structuredClone(room.state.game!);
   room.next(T0); // the facilitator's button: practice is on
   assert.equal(room.inPractice, true);
+  // The missions of the briefing stay, on a list of its own.
+  assert.deepEqual(room.state.game!.agendas, real.agendas);
+  assert.notEqual(room.state.game!.agendas, room.state.practice!.game.agendas);
   assert.equal(hostView(room).year, 0);
   assert.equal(hostView(room).practice, true);
   assert.equal(hostView(room).crisis!.title, 'Gosip Harga Naik Beredar di Grup Keluarga');
@@ -747,6 +751,87 @@ test('Lanjutan keeps its card names and gets none of Pemula\'s extras', () => {
   const team = reveal.teams.find(t => t.role === 'pemerintah')!;
   assert.equal(team.lines[0], `Kartu: ${card.name}`);
   assert.deepEqual([team.joke, reveal.why], [null, null]);
+});
+
+/** Rapat in Pemula with Pengusaha's bribe on the table, whatever the seed dealt. */
+function withBribe(agenda: 'rajaLobi' | 'konglomerat', masyarakat = 'rsp_pupukMsyA'): { room: Room; id: string } {
+  const room = pemulaInRapat();
+  const game = room.state.game!;
+  game.crisisId = 'c_pupuk';
+  for (const role of ROLES) game.hands[role] = responseCardsFor('c_pupuk', role);
+  game.hands.masyarakat = [masyarakat, ...game.hands.masyarakat.filter(c => c !== masyarakat)].slice(0, 3);
+  game.agendas.pengusaha = agenda;
+  return { room, id: 'rsp_pupukUshC' };
+}
+const named = (effects: { stat: string; amount: number }[]) => Object.fromEntries(effects.map(e => [e.stat, e.amount]));
+const investigates = ALL_CRISIS_CARDS.flatMap(c => responseCardsFor(c.id, 'masyarakat')).find(c => getCard(c).tags.includes('investigasi'))!;
+
+function playBribe(room: Room, id: string) {
+  const cards = { pengusaha: id, masyarakat: room.state.game!.hands.masyarakat[0]! };
+  for (const role of ['pengusaha', 'masyarakat'] as const) for (const p of room.members(role)) room.propose(p.id, { ...neutralDecision(role), cardId: cards[role] } as Decision, T0);
+  while (room.state.step !== 'pengungkapan') room.next(T0);
+}
+
+test('a bribe shows both ways it can end before the choice, and never as certain', () => {
+  const { room, id } = withBribe('konglomerat');
+  const ush = spokesperson(room, 'pengusaha');
+  const card = playerView(room, ush).decision!.hand.find(c => c.id === id)!;
+  // The card's own modal −1 and kepercayaan −1 are in both sums.
+  assert.deepEqual(named(card.gamble!.berhasil), { modal: 2, kepercayaan: -1, kas: -2 });
+  assert.deepEqual(named(card.gamble!.ketahuan), { modal: -3, kepercayaan: -3, keresahan: 1 });
+  assert.ok(playerView(room, ush).decision!.hand.filter(c => c.id !== id).every(c => c.gamble === null));
+  const modal = room.state.game!.stats.modal;
+  assert.deepEqual(playerView(room, ush).decision!.missions[id], [
+    { way: 'maju', text: `modalmu ${modal} jadi ${modal + 2}`, kalau: 'berhasil' },
+    { way: 'mundur', text: `modalmu ${modal} jadi ${modal - 3}`, kalau: 'ketahuan' },
+  ]);
+  room.state.game!.agendas.pengusaha = 'rajaLobi';
+  assert.deepEqual(playerView(room, ush).decision!.missions[id], [{ way: 'maju', text: 'suap berhasil 0 jadi 1', kalau: 'berhasil' }]);
+});
+
+test('the result of a bribe counts what the bribe itself did', () => {
+  const seen = new Set<string>();
+  for (let rng = 1; rng <= 40 && seen.size < 2; rng++) {
+    const { room, id } = withBribe('rajaLobi');
+    room.state.game!.rng = rng * 7919;
+    playBribe(room, id);
+    const { choice, agenda } = playerView(room, spokesperson(room, 'pengusaha')).team!;
+    seen.add(choice!.suap!);
+    assert.deepEqual(named(choice!.effects), choice!.suap === 'berhasil' ? { modal: 2, kepercayaan: -1, kas: -2 } : { modal: -3, kepercayaan: -3, keresahan: 1 });
+    assert.equal(agenda!.mission!.goals[0]!.value, choice!.suap === 'berhasil' ? 1 : 0);
+    assert.equal(agenda!.mission!.before!.goals[0]!.value, 0);
+  }
+  assert.equal(seen.size, 2, 'both ways were played');
+});
+
+test('last year\'s bribe coming out: the mission still stood when the year began, and the loss is told', () => {
+  const { room } = withBribe('rajaLobi', investigates);
+  const game = room.state.game!;
+  game.lobiTersembunyi = game.year - 1;
+  game.counters.lobiAman = 1;
+  playBribe(room, 'rsp_pupukUshA');
+  const { choice, agenda } = playerView(room, spokesperson(room, 'pengusaha')).team!;
+  assert.deepEqual([agenda!.mission!.before!.goals[0]!.value, agenda!.mission!.before!.achieved], [1, true]);
+  assert.deepEqual([agenda!.mission!.goals[0]!.value, agenda!.achieved], [0, false]);
+  assert.equal(choice!.suap, null);
+  assert.deepEqual(named(choice!.susulan), { modal: -3, kepercayaan: -2, keresahan: 1 });
+  assert.deepEqual(playerView(room, spokesperson(room, 'masyarakat')).team!.choice!.susulan, []);
+});
+
+test('Pemula counts broken promises the same way in the news and in the discussion, and says misi', () => {
+  const room = pemulaInRapat();
+  while (room.year === 1 || room.state.step !== 'lobi') room.next(T0);
+  const [ush, brh] = [spokesperson(room, 'pengusaha'), spokesperson(room, 'buruh')];
+  room.proposePact(ush, 'buruh', 'pilihUshA' as never, 'pilihBrhA' as never, 'p1', T0);
+  room.respondPact(brh, 'p1', true, T0);
+  // Both teams break their half of the one deal.
+  for (const role of ['pengusaha', 'buruh'] as const) for (const p of room.members(role)) room.propose(p.id, { ...neutralDecision(role), cardId: room.state.game!.hands[role][1]! } as Decision, T0);
+  while (room.step !== 'koran') room.next(T0);
+  assert.equal(hostView(room).frontPage!.subheadline, '2 janji tidak ditepati.');
+  while (room.phase !== 'selesai') room.next(T0);
+  const d = hostView(room).debrief!;
+  assert.match(d.rounds[0]!.prompts[2]!, /^Ada 2 janji yang dilanggar/);
+  assert.doesNotMatch(JSON.stringify([d.rounds, d.titles, d.markers, d.agendas.map(a => a.agendaDescription), hostView(room).results!.teams]), /[Aa]genda rahasia|[Ee]fek tertunda|kesepakatan|\bLobi\b/);
 });
 
 // ---------- Linimasa TEI ----------

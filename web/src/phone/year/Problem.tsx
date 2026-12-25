@@ -4,17 +4,21 @@ import type { PlayerView } from '../../../../room/src/views';
 import { useArt } from '../../art';
 import { EffectIcon } from '../../plain/Effects';
 import { PlainMeters } from '../../plain/PlainMeter';
+import { alarms, METER_HINT } from '../../plain/words';
 import { MissionProgress } from '../Mission';
 
 /**
- * This year's crisis in Pemula: one photo, one sentence, the meters it moved and the mission. `slim`
+ * This year's crisis in Pemula: one photo, one sentence, the meters it moved or that stand in danger, and the mission. `slim`
  * keeps only the sentence, once the player is weighing one choice; `big` is the Krisis step, with
  * nothing else to look at.
  */
 export function ProblemCard({ view, slim = false, big = false, title = false }: { view: PlayerView; slim?: boolean; big?: boolean; title?: boolean }) {
   const crisis = view.crisis!;
   const photo = useArt().foto[crisis.id];
-  const moved = INDICATORS.filter((stat: Indicator) => view.stats![stat] !== crisis.statsBefore[stat]);
+  const { stats: danger, warn } = alarms(view.stats!);
+  const shown = INDICATORS.filter((stat: Indicator) => view.stats![stat] !== crisis.statsBefore[stat] || danger.includes(stat));
+  // Taught once, in the first year that counts, next to the first meters a team reads.
+  const teach = view.year === 1 && !big;
   const goals = view.team!.agenda?.mission?.goals ?? [];
   const words = crisis.problem ?? crisis.title;
   const Sentence = title ? 'h1' : 'p';
@@ -24,10 +28,17 @@ export function ProblemCard({ view, slim = false, big = false, title = false }: 
         {photo && <img src={`/art/${photo.file}`} alt={photo.alt} width={960} height={640} decoding="async" />}
         <Sentence className={`problem-words${title ? ' screen-title' : ''}`} tabIndex={title ? -1 : undefined}>{words}</Sentence>
       </div>
-      {!slim && (moved.length > 0 || goals.length > 0) && (
+      {!slim && (shown.length > 0 || goals.length > 0) && (
         <div className="problem-state">
-          {moved.length > 0 && <PlainMeters brief stats={view.stats!} from={crisis.statsBefore} only={moved} />}
-          <MissionProgress goals={goals} />
+          {shown.length > 0 && (
+            <div>
+              <PlainMeters brief stats={view.stats!} from={crisis.statsBefore} only={shown} warn={warn} />
+              {teach && <p className="meter-hint">{METER_HINT}</p>}
+            </div>
+          )}
+          {goals.some(g => g.lost)
+            ? <ul className="mission-progress"><li><EffectIcon kind="misi" /><span>Misi gagal. Negara sejahtera: +{view.points.bonus.sejahtera}</span></li></ul>
+            : <MissionProgress goals={goals} />}
         </div>
       )}
       {big && photo && <p className="photo-credit">Foto: {photo.credit}</p>}

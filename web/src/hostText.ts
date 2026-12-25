@@ -2,7 +2,8 @@ import { ROLE_LABEL } from '../../engine/src/content/roles';
 import type { Collapse, Indicator } from '../../engine/src/types';
 import type { YearStep } from '../../room/src/room';
 import type { HostView, PublicStats, ResultsView, RevealView } from '../../room/src/views';
-import { upperFirst } from './plain/words';
+import { SUAP } from '../../room/src/content/suap';
+import { lowerFirst, upperFirst } from './plain/words';
 import { ENDING_LABEL, signed, zoneOf } from './text';
 
 // What the main screen tells the class to do in each step, and Mode Pemula's sentences for it.
@@ -38,7 +39,7 @@ export function facilitatorCue(view: Pick<HostView, 'step' | 'year' | 'practice'
   switch (view.step) {
     case 'krisis':
       return view.aturanBaru === 'efekTertunda'
-        ? 'Bacakan masalahnya. Baru tahun ini: tanda jam artinya hasilnya baru datang tahun depan.'
+        ? 'Bacakan masalahnya. Baru tahun ini: ada pilihan yang hasilnya baru datang tahun depan.'
         : 'Bacakan masalahnya. Tunjuk jarum yang bergerak, lalu tekan Lanjut.';
     case 'rapat': return 'Setiap orang memilih satu dari tiga tindakan di HP. Kalau tim sepakat, Jubir menekan Tim kami selesai.';
     case 'lobi': return `${view.aturanBaru === 'negosiasi' ? 'Baru tahun ini: tim boleh saling janji. ' : ''}Ajak tim berdiri dan mendatangi tim lain. Janji ditepati +1 poin, ingkar −1.`;
@@ -80,7 +81,6 @@ const DANGER: [Indicator, string][] = [
   ['harga', 'harga terlalu tinggi'],
   ['kerja', 'banyak orang menganggur'],
 ];
-const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
 
 export const ruinText = (collapses: readonly Collapse[]) => collapses.map(c => RUIN[c]).join(' dan ');
 export const lessonText = (collapses: readonly Collapse[]) => `Lain kali: ${SAVE[collapses[0]!]}.`;
@@ -102,6 +102,7 @@ export function countryLine({ year, ending, stats, collapses }: { year: number; 
 /** The reveal's cause labels in Pemula's words: "Hasil tahun lalu: bangun gudang dingin". */
 export function plainCause(group: RevealView['groups'][number]): string {
   if (group.cause.startsWith('krisis:')) return 'Krisisnya belum selesai';
+  if (Object.hasOwn(SUAP, group.cause)) return SUAP[group.cause]!;
   const delayed = /^Efek tertunda: (?:[^:]+: )?(.+)$/.exec(group.label);
   if (delayed) return `Hasil tahun lalu: ${lowerFirst(delayed[1]!)}`;
   const [team, choice] = group.label.split(': ');
@@ -110,22 +111,10 @@ export function plainCause(group: RevealView['groups'][number]): string {
 
 type TeamScore = ResultsView['teams'][number];
 
-/** Where a team's points came from. The parts always add up to the engine's score (test/host-text.test.ts). */
-export function scoreParts(team: TeamScore, results: Pick<ResultsView, 'ending' | 'oknum'>, points: HostView['points']) {
-  const oknum = results.oknum?.role === team.role;
-  const misi = team.achieved && (oknum || results.ending !== 'kolaps') ? points.agenda : 0;
-  // A fallen country is worth nothing to anyone, and an Oknum lives by its mission alone.
-  const counts = !oknum && results.ending !== 'kolaps';
-  return {
-    misi,
-    negara: counts ? points.bonus[results.ending] : 0,
-    janji: counts ? team.pactsKept * points.pactKept + team.pactsBroken * points.pactBroken : 0,
-  };
-}
-
-/** "Bank Sentral menang dengan 9 poin.", shared or not. */
-export function winnerLine(teams: readonly TeamScore[]): string {
+/** "Bank Sentral menang dengan 9 poin.", shared or not; nobody wins a fallen country without points. */
+export function winnerLine(teams: readonly TeamScore[], fell = false): string {
   const top = Math.max(...teams.map(t => t.score));
+  if (fell && top <= 0) return 'Tidak ada yang menang.';
   const names = teams.filter(t => t.score === top).map(t => ROLE_LABEL[t.role]);
   if (names.length === teams.length) return `Seri! Semua tim dapat ${top} poin.`;
   if (names.length === 1) return `${names[0]} menang dengan ${top} poin.`;

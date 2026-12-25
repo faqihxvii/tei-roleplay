@@ -11,7 +11,7 @@ export function ClosingSection({ view }: { view: HostView }) {
     <section className="closing">
       <div className="cast-row" aria-hidden="true">{ROLES.map(role => <Portrait key={role} role={role} expression="senang" className="cast-face" />)}</div>
       <h1>Terima kasih sudah memerintah negara ini!</h1>
-      <p className="chapter-hint">Isi survei singkat di HP: tiga pertanyaan, tanpa nama.</p>
+      <p className="chapter-hint">Isi survei singkat di HP, tanpa nama.</p>
       {survey && <p className="count"><strong>{survey.n}</strong> dari {survey.eligible} pemain sudah mengisi</p>}
     </section>
   );

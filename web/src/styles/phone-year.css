@@ -41,10 +41,10 @@
   .partner:disabled { background: var(--color-sunken); box-shadow: none; cursor: not-allowed; }
   .partner:disabled .partner-face { filter: grayscale(1); }
   .deal-count { font-size: var(--text-xs); font-weight: var(--font-weight-semibold); letter-spacing: var(--tracking-normal); }
-  .deal-row { display: flex; flex-direction: column; gap: var(--spacing-1_5); padding: var(--spacing-3) var(--spacing-4); border: var(--border-strong); border-radius: var(--radius-card); background: var(--color-surface); line-height: var(--leading-snug); }
+  .deal-row { display: flex; flex-direction: column; gap: var(--spacing-1_5); padding: var(--spacing-3); border: var(--border-strong); border-radius: var(--radius-card); background: var(--color-surface); line-height: var(--leading-snug); }
   .deal-row.diajukan { border-style: dashed; }
   .deal-row.ditolak { background: var(--color-sunken); }
-  .deal-row-head { display: flex; align-items: center; gap: var(--spacing-2); }
+  .deal-row-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-2); }
   .deal-row-head .tag { flex: none; }
 
   /* ---------- Pengesahan ---------- */

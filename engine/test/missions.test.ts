@@ -34,6 +34,15 @@ test('a move says closer, further or still fine', () => {
   assert.deepEqual(missionMoves(goals(5), goals(5)), []);
 });
 
+test('a mission checked every year warns when this board would lose it for good', () => {
+  const goals = (kerja: number, lost = false) => MISSIONS.kerjaAman!.goals({ ...game.stats, kerja }, { ...game.counters, kerjaPernahRendah: lost });
+  assert.equal(goals(5)[0]!.text, 'Lapangan kerja 5, tahun ini harus 6');
+  assert.deepEqual(missionMoves(goals(5), goals(4)), [{ way: 'gagal', text: 'lapangan kerja 5 jadi 4' }]);
+  assert.deepEqual(missionMoves(goals(5), goals(5)), [{ way: 'gagal', text: 'lapangan kerja tetap 5' }]);
+  assert.equal(missionMoves(goals(5), goals(6))[0]!.way, 'maju');
+  assert.deepEqual(missionMoves(goals(5, true), goals(4, true)), []);
+});
+
 test('a card that builds counts one step for the mission, and back again', () => {
   const card = CRISIS_CARDS.flatMap(c => responseCardsFor(c.id, 'pemerintah')).map(getCard).find(c => c.tags.includes('infrastruktur'))!;
   const after = countCard(game.counters, card, 1);

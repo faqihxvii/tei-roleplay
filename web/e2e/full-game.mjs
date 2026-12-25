@@ -101,7 +101,7 @@ const onView = (page, read) => page.on('websocket', ws => ws.on('framereceived',
 // Everything the projector was sent while missions are still secret, for the check at the end of the game.
 const hostViews = [];
 onView(host, view => { if (view.phase !== 'selesai') hostViews.push(view); });
-/** The newest view of each phone, and every mission it was dealt (the practice deals its own). */
+/** The newest view of each phone, and every mission it was dealt. */
 const latest = new Map();
 const secrets = new Map();
 host.on('console', m => { if (m.type() === 'error') errors.push('host console: ' + m.text()); });
@@ -288,7 +288,7 @@ const next = async () => {
 const withoutNegosiasi = async when => {
   await host.locator('.chapter-pengesahan').waitFor({ timeout: 5000 });
   await pemerintah.locator('button.hold').waitFor();
-  for (const [page, rail] of [[host, '.year-rail'], [pemerintah, '.step-rail']]) {
+  for (const [page, rail] of [[host, '.year-rail']]) {
     const label = await page.locator(rail).getAttribute('aria-label');
     if (label !== 'Langkah 3 dari 4: Pengesahan') errors.push(`${when}: rel langkah berbunyi "${label}"`);
   }
@@ -477,6 +477,8 @@ const choosePromise = async (p, word) => {
   });
   return found;
 };
+// An Oknum gets nothing for a promise, kept or broken, so its phone must say 0.
+const worth = (p, points) => latest.get(p).team.agenda.name === 'Oknum' ? '0 poin' : points;
 // One side keeps its word and the other breaks it, as far as the cards and the crisis allow.
 await choosePromise(buruh, PEMULA ? 'Tepati' : 'Menepati');
 const broken = await choosePromise(usaha, PEMULA ? 'Ingkar' : 'Mengingkari');
@@ -484,12 +486,12 @@ const broken = await choosePromise(usaha, PEMULA ? 'Ingkar' : 'Mengingkari');
 if (PEMULA && !broken) errors.push('tidak ada pilihan yang mengingkari janji');
 await usaha.locator(PEMULA ? '.sealed-card .plain-effects' : '.promise-card').getByText(/janji/i).first().waitFor();
 if (broken) {
-  if (PEMULA) await usaha.locator('.sealed-card .plain-effect.buruk').getByText('Ingkar janji ke Serikat Buruh: −1 poin').waitFor();
+  if (PEMULA) await usaha.locator('.sealed-card .plain-effect.buruk').getByText(`Ingkar janji ke Serikat Buruh: ${worth(usaha, '−1 poin')}`).waitFor();
   else await usaha.locator('.promise-card.broken').getByText('Awas, keputusan ini mengingkarinya').waitFor();
   await shot(usaha, `${Y}-phone-ingkar.png`, true);
 } else console.log('Janji Pengusaha tidak bisa diingkari dengan pilihan tahun ini; peringatannya tidak diuji.');
 await shot(buruh, `${Y}-phone-sahkan-kecil.png`, true);
-const kept = await (PEMULA ? buruh.locator('.sealed-card .plain-effect.baik').getByText('Tepati janji ke Pengusaha: +1 poin') : buruh.locator('.promise-card:not(.broken)')).count() > 0;
+const kept = await (PEMULA ? buruh.locator('.sealed-card .plain-effect.baik').getByText(`Tepati janji ke Pengusaha: ${worth(buruh, '+1 poin')}`) : buruh.locator('.promise-card:not(.broken)')).count() > 0;
 if (PEMULA && !kept) errors.push('pilihan yang menepati janji tidak bisa dipilih');
 for (const p of Object.values(roleOf)) await hold(p);
 await shot(pemerintah, `${Y}-phone-sah.png`);
@@ -519,6 +521,9 @@ if (await verdict(usaha).getByText(broken ? 'Janji ke Serikat Buruh diingkari' :
 if (await verdict(buruh).getByText(kept ? 'Janji ke Pengusaha ditepati' : 'Janji ke Pengusaha diingkari').count() !== 1) errors.push('nasib janji Serikat Buruh tidak sesuai');
 await shot(usaha, `${Y}-phone-reveal.png`, true);
 await shot(buruh, `${Y}-phone-reveal-kecil.png`, true);
+const read = page => page.locator(PEMULA ? '.plain-meter' : '.meter').evaluateAll(all => all.map(m => m.getAttribute('aria-label')).join('; '));
+// Pemula's phone tells the country in Hasil; in Linimasa only the main screen still does.
+const told = PEMULA && await read(usaha);
 await next(); // koran
 await host.locator('.linimasa').waitFor();
 // Phones show the same feed; a like and a reaction float up on the main screen.
@@ -532,8 +537,7 @@ await host.locator('.linimasa').waitFor();
 await shot(host, `${Y}-koran.png`, true);
 // The main screen and the phones say the same about the year.
 {
-  const read = page => page.locator(PEMULA ? '.plain-meter' : '.meter').evaluateAll(all => all.map(m => m.getAttribute('aria-label')).join('; '));
-  const [layar, hp] = [await read(host), await read(usaha)];
+  const [layar, hp] = [await read(host), told || await read(usaha)];
   if (!layar || layar !== hp) errors.push(`angka negara berbeda: layar "${layar}", HP "${hp}"`);
 }
 // rest of the game

@@ -71,7 +71,7 @@ export function DecideScreen({ view, send }: { view: PlayerView; send: Send }) {
     );
   }
   if (step === 'rapat') return <SentScreen view={view} send={send} mine={mine!} state={state} onChange={field => open(mine, field)} onRetry={() => propose(mine!)} />;
-  if (step === 'lobi') return <LobbyScreen view={view} send={send} draft={offer} onDraft={patchOffer} onPolicy={() => open(mine)} />;
+  if (step === 'lobi') return <LobbyScreen view={view} send={send} draft={offer} onDraft={patchOffer} onPolicy={() => open(mine)} onPromised={cardId => done({ ...ctx.majority, cardId })} />;
   return (
     <SealScreen
       view={view}

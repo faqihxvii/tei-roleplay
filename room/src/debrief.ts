@@ -1,10 +1,13 @@
 import { getAgenda } from '../../engine/src/content/agendas';
 import { getCrisis } from '../../engine/src/content/crises';
+import { crisisProblem } from '../../engine/src/content/problems';
+import { missionText } from '../../engine/src/content/missions';
 import { getCard } from '../../engine/src/content/policies';
 import { ROLE_LABEL } from '../../engine/src/content/roles';
 import { INITIAL_STATS, isPemula } from '../../engine/src/game';
 import { pactTermText } from '../../engine/src/pacts';
 import { INDICATORS, ROLES, type Delta, type GameState, type Indicator, type Role, type Stats, type YearLog } from '../../engine/src/types';
+import { SUAP } from './content/suap';
 import { REAL_WORLD, type RealWorldNote } from './content/realWorld';
 import { cardLabel, causeLabel, causeRole, describeDecision, groupDeltas, isIndicator, STAT_NAME, type CauseGroup } from './labels';
 import type { RoomSnapshot } from './room';
@@ -106,6 +109,8 @@ const publicOf = (stats: Stats) => {
 
 const statsBefore = (game: GameState, year: number): Stats => (year > 1 ? game.log[year - 2]!.statsAfter : INITIAL_STATS);
 
+const upperFirst = (text: string) => text[0]!.toUpperCase() + text.slice(1);
+
 export const worse = (stat: Indicator, delta: number) => (stat === 'harga' || stat === 'keresahan' ? delta > 0 : delta < 0);
 
 export function inDanger(stat: Indicator, value: number): boolean {
@@ -131,7 +136,8 @@ export function turningPoints(game: GameState): TurningPoint[] {
       const collapsed = game.log.at(-1) === log && game.collapses.length > 0 && (to <= 0 || to >= 10);
       if (Math.abs(diff) < 2 && !enteredDanger && !collapsed) continue;
       const verb = diff === 0 ? 'bertahan di' : worse(stat, diff)
-        ? (stat === 'harga' || stat === 'keresahan' ? 'melonjak' : 'anjlok')
+        // In Pemula one step is only "naik" or "turun", as on its phones.
+        ? isPemula(game) && Math.abs(diff) < 2 ? (diff > 0 ? 'naik' : 'turun') : (stat === 'harga' || stat === 'keresahan' ? 'melonjak' : 'anjlok')
         : (stat === 'harga' || stat === 'keresahan' ? 'turun' : 'naik');
       points.push({
         stat,
@@ -176,6 +182,13 @@ function systemNote(cause: string, log: YearLog): string | null {
   }
 }
 
+/** Pemula's crisis as its phones told it: "Krisis: pabrik sepatu tutup"; null for any other cause. */
+function crisisName(cause: string): string | null {
+  const [kind, id = ''] = cause.split(':');
+  const problem = kind === 'krisis' ? crisisProblem(id) : null;
+  return problem && `Krisis: ${problem.split(', jadi ')[0]}`;
+}
+
 /** Every cause behind one indicator's change in one year, with delayed effects traced to their source. */
 export function chain(game: GameState, stat: Indicator, year: number): ChainView | null {
   const log = game.log[year - 1];
@@ -189,7 +202,7 @@ export function chain(game: GameState, stat: Indicator, year: number): ChainView
     const base = delayed ? group.cause.slice(6) : group.cause;
     const origin = delayed ? originOf(game, base, year) : null;
     return {
-      label: group.label,
+      label: isPemula(game) ? SUAP[group.cause] ?? crisisName(group.cause) ?? group.label.replace(/^Efek tertunda: /, 'Hasil tahun lalu: ') : group.label,
       role: delayed ? origin?.role ?? causeRole(base) : group.role,
       amount: group.changes[0]!.amount,
       origin,
@@ -220,23 +233,25 @@ function crisisYear(game: GameState): YearLog | null {
 
 export function titles(s: RoomSnapshot, tally: Record<Role, { kept: number; broken: number }>): TitleView[] {
   const game = s.game!;
+  const pemula = isPemula(game);
   const out: TitleView[] = [];
   const byKept = [...ROLES].sort((a, b) => tally[b].kept - tally[a].kept || tally[a].broken - tally[b].broken);
   if (tally[byKept[0]!].kept > 0) out.push({ title: 'Paling Menepati Janji', role: byKept[0]!, reason: `Menepati ${tally[byKept[0]!].kept} janji, melanggar ${tally[byKept[0]!].broken}.` });
   const byBroken = [...ROLES].sort((a, b) => tally[b].broken - tally[a].broken);
   if (tally[byBroken[0]!].broken > 0) {
-    out.push({ title: 'Paling Licin', role: byBroken[0]!, reason: `Melanggar ${tally[byBroken[0]!].broken} kesepakatan.` });
+    out.push({ title: 'Paling Licin', role: byBroken[0]!, reason: `Melanggar ${tally[byBroken[0]!].broken} ${pemula ? 'janji' : 'kesepakatan'}.` });
   } else if (game.counters.lobiAman > 0) {
-    out.push({ title: 'Paling Licin', role: 'pengusaha', reason: 'Lobinya lolos tanpa pernah terbongkar.' });
+    out.push({ title: 'Paling Licin', role: 'pengusaha', reason: pemula ? 'Suapnya tidak pernah ketahuan.' : 'Lobinya lolos tanpa pernah terbongkar.' });
   }
   const worst = crisisYear(game);
-  if (worst) {
+  // Nobody saved the year in which the country fell.
+  if (worst && !(pemula && game.collapses.length > 0 && worst === game.log.at(-1))) {
     const best = [...ROLES].sort((a, b) => teamHelp(worst, b) - teamHelp(worst, a))[0]!;
-    if (teamHelp(worst, best) > 0) out.push({ title: 'Penyelamat Tahun Krisis', role: best, reason: `Keputusannya paling menolong indikator negara di tahun ${worst.year} (${getCrisis(worst.crisisId).title}).` });
+    if (teamHelp(worst, best) > 0) out.push({ title: 'Penyelamat Tahun Krisis', role: best, reason: pemula ? `Paling menolong negara di tahun ${worst.year}.` : `Keputusannya paling menolong indikator negara di tahun ${worst.year} (${getCrisis(worst.crisisId).title}).` });
   }
   const impact = (role: Role) => game.log.reduce((sum, log) => sum + log.deltas.filter(d => isIndicator(d.stat) && causeRole(d.cause) === role).reduce((a, d) => a + Math.abs(d.amount), 0), 0);
   const loudest = [...ROLES].sort((a, b) => impact(b) - impact(a))[0]!;
-  out.push({ title: 'Paling Berpengaruh', role: loudest, reason: 'Keputusannya paling banyak menggerakkan indikator negara selama permainan.' });
+  out.push({ title: 'Paling Berpengaruh', role: loudest, reason: pemula ? 'Paling banyak mengubah negara.' : 'Keputusannya paling banyak menggerakkan indikator negara selama permainan.' });
   return out;
 }
 
@@ -257,14 +272,16 @@ export function debriefView(s: RoomSnapshot, tally: Record<Role, { kept: number;
   const note = worst ? REAL_WORLD[worst.crisisId] : undefined;
   const top = points[0];
   const hasDelayed = game.log.some(l => l.deltas.some(d => d.cause.startsWith('jalur:')));
-  const brokenPacts = s.years.flatMap(y => y.pactResults).filter(r => !r.keptFrom || !r.keptTo).length;
+  // Each half of a deal is one promise, counted as the Harian TEI counts them (koran.ts).
+  const brokenPromises = s.years.flatMap(y => y.pactResults).flatMap(r => [r.keptFrom, r.keptTo]).filter(kept => !kept).length;
+  const pemula = isPemula(game);
 
   const agendas: AgendaRevealView[] = ROLES.map(role => {
     const result = s.results!.teams.find(t => t.role === role)!;
     return {
       role,
       agendaName: getAgenda(result.agenda).name,
-      agendaDescription: getAgenda(result.agenda).description,
+      agendaDescription: missionText(result.agenda, game.mode),
       achieved: result.achieved,
       guesses: ROLES.filter(by => by !== role).map(by => {
         const guess = s.finals[by]?.agendas[role] ?? null;
@@ -275,12 +292,13 @@ export function debriefView(s: RoomSnapshot, tally: Record<Role, { kept: number;
 
   const markers: DebriefView['markers'] = [];
   for (const log of game.log) {
-    for (const event of log.events) markers.push({ year: log.year, text: event });
+    for (const event of log.events) markers.push({ year: log.year, text: pemula ? upperFirst(event.replace('Lobi', 'suap')) : event });
     const record = s.years.find(y => y.year === log.year);
+    const broke = pemula ? 'ingkar janji' : 'melanggar kesepakatan';
     for (const result of record?.pactResults ?? []) {
       const pact = s.pacts.find(p => p.id === result.pactId)!;
-      if (!result.keptFrom) markers.push({ year: log.year, text: `${ROLE_LABEL[pact.from]} melanggar kesepakatan` });
-      if (!result.keptTo) markers.push({ year: log.year, text: `${ROLE_LABEL[pact.to]} melanggar kesepakatan` });
+      if (!result.keptFrom) markers.push({ year: log.year, text: `${ROLE_LABEL[pact.from]} ${broke}` });
+      if (!result.keptTo) markers.push({ year: log.year, text: `${ROLE_LABEL[pact.to]} ${broke}` });
     }
   }
 
@@ -295,17 +313,17 @@ export function debriefView(s: RoomSnapshot, tally: Record<Role, { kept: number;
       {
         title: 'Apa yang terjadi?',
         prompts: [
-          'Ceritakan lima tahun ini dalam satu kalimat, seperti headline koran.',
+          `Ceritakan ${['', 'satu', 'dua', 'tiga', 'empat', 'lima'][game.log.length]} tahun ini dalam satu kalimat, seperti headline koran.`,
           top ? `Titik balik terbesar: ${top.label}. Apa yang kalian rasakan saat itu?` : 'Indikator mana yang paling banyak berubah?',
-          brokenPacts ? `Ada ${brokenPacts} janji yang dilanggar. Bagaimana rasanya dikhianati, atau mengkhianati?` : 'Kesepakatan mana yang paling penting, dan mengapa ditepati?',
+          brokenPromises ? `Ada ${brokenPromises} janji yang dilanggar. Bagaimana rasanya dikhianati, atau mengkhianati?` : `${pemula ? 'Janji' : 'Kesepakatan'} mana yang paling penting, dan mengapa ditepati?`,
         ],
       },
       {
         title: 'Mengapa terjadi?',
         prompts: [
           focus ? `Telusuri ${STAT_NAME[focus.stat]} di tahun ${focus.year}: keputusan tim mana yang paling berpengaruh?` : 'Keputusan tim mana yang paling berpengaruh?',
-          hasDelayed ? 'Efek tertunda mana yang paling mengejutkan? Mengapa mudah dilupakan saat memutuskan?' : 'Mengapa tidak ada tim yang memakai kebijakan berefek jangka panjang?',
-          'Apakah agenda rahasia mendorong timmu melawan kepentingan negara? Kapan?',
+          hasDelayed ? `${pemula ? 'Hasil tahun depan' : 'Efek tertunda'} mana yang paling mengejutkan? Mengapa mudah dilupakan saat memutuskan?` : 'Mengapa tidak ada tim yang memakai kebijakan berefek jangka panjang?',
+          `Apakah ${pemula ? 'misi' : 'agenda'} rahasia mendorong timmu melawan kepentingan negara? Kapan?`,
         ],
       },
       {

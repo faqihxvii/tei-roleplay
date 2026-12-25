@@ -5,7 +5,8 @@ import { createGame, INITIAL_STATS } from '../../engine/src/game';
 import { emptyTally } from '../../engine/src/pacts';
 import { getEnding, SCORE, scoreGame } from '../../engine/src/scoring';
 import type { ResultsView } from '../../room/src/views';
-import { briefingLines, countryLine, plainCause, promisedChoice, scoreParts, winnerLine } from '../src/hostText';
+import { briefingLines, countryLine, plainCause, promisedChoice, winnerLine } from '../src/hostText';
+import { scoreParts } from '../src/score';
 
 // Mode Pemula's sentences on the main screen, and the points it takes apart for the class.
 
@@ -44,8 +45,13 @@ test('the country line says how the country is doing before anything else', () =
 test('causes, promises and winners read as plain sentences', () => {
   const group = (cause: string, label: string) => ({ cause, label }) as Parameters<typeof plainCause>[0];
   assert.equal(plainCause(group('kartu', 'Pemerintah: Bangun gudang dingin')), 'Pemerintah: bangun gudang dingin');
+  assert.equal(plainCause(group('lobi:berhasil', 'Lobi Pengusaha lolos')), 'Suap Pengusaha berhasil');
+  assert.equal(plainCause(group('lobi:terbongkar', 'Lobi Pengusaha terbongkar')), 'Suap Pengusaha terbongkar');
+  assert.equal(plainCause(group('lobi:terbongkarSusulan', 'Lobi tahun lalu terbongkar investigasi warga')), 'Suap Pengusaha tahun lalu terbongkar');
   assert.equal(plainCause(group('tunda', 'Efek tertunda: Pemerintah: Bangun gudang dingin')), 'Hasil tahun lalu: bangun gudang dingin');
   assert.equal(promisedChoice('Pemerintah memilih "Subsidi cabai"'), 'Subsidi cabai');
+  assert.equal(winnerLine([team('buruh', 0), team('pengusaha', 0)], true), 'Tidak ada yang menang.');
+  assert.equal(winnerLine([team('buruh', 4), team('pengusaha', 0)], true), 'Serikat Buruh menang dengan 4 poin.');
   assert.equal(winnerLine([team('buruh', 5), team('pengusaha', 3)]), 'Serikat Buruh menang dengan 5 poin.');
   assert.equal(winnerLine([team('buruh', 5), team('pengusaha', 5), team('pemerintah', 0)]), 'Seri! Serikat Buruh dan Pengusaha menang dengan 5 poin.');
 });

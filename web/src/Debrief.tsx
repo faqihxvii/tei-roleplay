@@ -258,6 +258,9 @@ function DiscussionSection({ view, send }: { view: HostView; send: Send }) {
   );
 }
 
+/** Where to look, short enough to read from the back: "bps.go.id". The phones have the link itself. */
+const hostOf = (url: string) => new URL(url).hostname.replace(/^www\./, '');
+
 function RealWorldSection({ view }: { view: HostView }) {
   const note = view.debrief!.realWorld;
   // The note names its crisis by year; the session's record has the card, and so the photo.
@@ -270,7 +273,7 @@ function RealWorldSection({ view }: { view: HostView }) {
         <p className="kicker">Di permainan: tahun {note.year}, “{note.crisisTitle}”</p>
         <h1>{note.title}</h1>
         <p className="real-world-text">{note.text}</p>
-        <p className="text-xs text-muted">Sumber: {note.source}{note.when ? `, ${note.when}` : ''}<br /><span className="break-all">{note.url}</span></p>
+        <p className="text-xs text-muted">Sumber: {note.source}{note.when ? `, ${note.when}` : ''}{note.url && <><br />{hostOf(note.url)}</>}</p>
       </div>
     </article>
   );
