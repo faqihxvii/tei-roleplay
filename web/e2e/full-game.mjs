@@ -178,12 +178,13 @@ const hold = async p => {
 };
 // Moves on from the console: "Lewati fase" on a running clock, "Lanjut" on a step without one.
 const next = async () => {
+  const from = await host.title();
   await host.keyboard.press('k');
   await host.getByRole('dialog').getByRole('button', { name: /^(Lewati fase|Lanjut) →$/ }).click();
   await host.keyboard.press('k');
   await host.getByRole('dialog').waitFor({ state: 'detached' });
-  // Against the live site, give the answer time to arrive.
-  if (!/127\.0\.0\.1|localhost/.test(BASE)) await host.waitForTimeout(1000);
+  // The tab's title names the phase, year and step. A press before it changes would be ignored.
+  await host.waitForFunction(was => document.title !== was, from);
 };
 
 // Year 0: a guided practice on a throwaway country. Krisis has no clock: the main screen offers "Lanjut".
