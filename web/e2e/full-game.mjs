@@ -178,17 +178,21 @@ const hold = async p => {
 };
 // Moves on from the console: "Lewati fase" on a running clock, "Lanjut" on a step without one.
 const next = async () => {
+  const from = await host.title();
   await host.keyboard.press('k');
   await host.getByRole('dialog').getByRole('button', { name: /^(Lewati fase|Lanjut) →$/ }).click();
   await host.keyboard.press('k');
   await host.getByRole('dialog').waitFor({ state: 'detached' });
+  // The tab's title names the phase, year and step. A press before it changes would be ignored.
+  await host.waitForFunction(was => document.title !== was, from);
 };
 
 // Year 0: a guided practice on a throwaway country. Krisis has no clock: the main screen offers "Lanjut".
 await shot(host, 'y0-krisis.png');
 if (await host.locator('.timer').count()) errors.push('krisis masih berwaktu');
 await shot(pemerintah, 'y0-phone-krisis.png', true);
-await host.locator('.topbar').getByRole('button', { name: 'Lanjut →' }).click(); // rapat
+// An impatient double press moves one step, not two.
+await host.locator('.topbar').getByRole('button', { name: 'Lanjut →' }).evaluate(b => { b.click(); b.click(); }); // rapat
 await host.locator('.chapter-hero .timer').waitFor();
 await pemerintah.locator('.coach').waitFor();
 await shot(pemerintah, 'y0-phone-rapat.png', true);
@@ -513,7 +517,7 @@ for (const name of ['Garis waktu (CSV)', 'Keputusan per tim (CSV)', 'Log kesepak
 const [edisi] = await Promise.all([host.context().waitForEvent('page'), host.getByRole('link', { name: /Edisi Khusus/ }).click()]);
 await edisi.locator('.edisi .frontpage').first().waitFor();
 // Every year's photo is self-hosted and must load before printing.
-if (await edisi.locator('.fp-photo img').count() < 1) errors.push('Edisi Khusus tanpa foto');
+await edisi.locator('.fp-photo img').first().waitFor({ timeout: 10_000 }).catch(() => errors.push('Edisi Khusus tanpa foto'));
 await edisi.waitForFunction(() => [...document.images].every(i => i.complete && i.naturalWidth > 0), null, { timeout: 10_000 }).catch(() => errors.push('foto Edisi Khusus tidak termuat'));
 await shot(edisi, 'edisi-khusus.png', true);
 // Every cue the main screen asked for, file or not. The print tab stays silent.
