@@ -42,6 +42,8 @@ export function DebriefScreen({ view, send, consoleOpen }: { view: HostView; sen
   };
   const ORDER = view.quiz ? ALL : ALL.filter(s => s !== 'kuis');
   const index = ORDER.indexOf(d.section);
+  // Pemula calls a team's secret goal its mission, everywhere.
+  const label = (section: DebriefSection) => (section === 'agenda' && view.options.mode === 'pemula' ? 'Buka misi' : SECTION_LABEL[section]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -56,7 +58,7 @@ export function DebriefScreen({ view, send, consoleOpen }: { view: HostView; sen
 
   return (
     <>
-      <TopBar view={view} title={SECTION_LABEL[d.section]} />
+      <TopBar view={view} title={label(d.section)} />
       <div className="debrief-body">
         {HEAD[d.section] && (
           <header className="debrief-head">
@@ -77,7 +79,7 @@ export function DebriefScreen({ view, send, consoleOpen }: { view: HostView; sen
         <button className="btn" disabled={index === 0} onClick={() => go(ORDER[index - 1]!)} aria-label="Bagian sebelumnya">←</button>
         {ORDER.map(section => (
           <button key={section} className={`step-pill${section === d.section ? ' on' : ''}`} aria-current={section === d.section ? 'step' : undefined} onClick={() => go(section)}>
-            {SECTION_LABEL[section]}
+            {label(section)}
           </button>
         ))}
         <button className="btn" disabled={index === ORDER.length - 1} onClick={() => go(ORDER[index + 1]!)} aria-label="Bagian berikutnya">→</button>
@@ -193,15 +195,16 @@ function AgendaSection({ view, send }: { view: HostView; send: Send }) {
   const d = view.debrief!;
   // Pemula has no guessing phase.
   const guessed = view.options.mode !== 'pemula';
+  const word = guessed ? 'agenda' : 'misi';
   return (
     <section className="flex flex-col gap-4">
       <header className="debrief-head">
         <div>
-          <h1>Agenda rahasia dibuka</h1>
+          <h1>{guessed ? 'Agenda' : 'Misi'} rahasia dibuka</h1>
           <p>{guessed ? 'Tepatkah tebakan tim lain?' : 'Apa yang sebenarnya dikejar tiap tim?'}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button className="btn primary" disabled={d.agendaShown >= ROLES.length} onClick={() => send({ t: 'debrief', patch: { agendaShown: d.agendaShown + 1 } })}>Buka agenda berikutnya</button>
+          <button className="btn primary" disabled={d.agendaShown >= ROLES.length} onClick={() => send({ t: 'debrief', patch: { agendaShown: d.agendaShown + 1 } })}>Buka {word} berikutnya</button>
           <button className="btn" disabled={d.agendaShown >= ROLES.length} onClick={() => send({ t: 'debrief', patch: { agendaShown: ROLES.length } })}>Buka semua</button>
         </div>
       </header>

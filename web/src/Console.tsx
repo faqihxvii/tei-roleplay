@@ -8,6 +8,7 @@ import type { HostView } from '../../room/src/views';
 import { ExportPanel } from './Debrief';
 import { avSettings, useAudioStatus, useAvSettings } from './audio/settings';
 import { DecisionForm } from './DecisionForm';
+import { facilitatorCue } from './hostText';
 import { SurveyResults } from './SurveyResults';
 import { RoleName } from './shared';
 
@@ -100,6 +101,13 @@ export function Console({ view, send, open, onOpenChange }: { view: HostView; se
             <Dialog.Close className="btn" aria-label="Tutup konsol (K)">Tutup</Dialog.Close>
           </header>
 
+          {view.phase === 'tahun' && view.options.mode === 'pemula' && (
+            <section className="console-section">
+              <h3 className="kicker">Kata fasilitator</h3>
+              <p>{facilitatorCue(view)}</p>
+            </section>
+          )}
+
           <section className="console-section">
             <h3 className="kicker">Waktu</h3>
             <ClockControls view={view} send={send} />
@@ -112,7 +120,7 @@ export function Console({ view, send, open, onOpenChange }: { view: HostView; se
                 <ToggleGroup.Item className="step-pill" value="santai">Santai (+50%)</ToggleGroup.Item>
               </ToggleGroup.Root>
             </div>
-            <p className="text-xs text-muted">Hanya Rapat tim, Negosiasi dan Pengesahan yang berwaktu. Tempo baru berlaku mulai fase berikutnya.</p>
+            <p className="text-xs text-muted">{view.options.mode === 'pemula' ? 'Hanya Rapat tim, Negosiasi (mulai tahun 2) dan Pengesahan yang berwaktu.' : 'Hanya Rapat tim, Negosiasi dan Pengesahan yang berwaktu.'} Tempo baru berlaku mulai fase berikutnya.</p>
           </section>
 
           {view.console && Object.keys(view.console.decisions).length > 0 && (

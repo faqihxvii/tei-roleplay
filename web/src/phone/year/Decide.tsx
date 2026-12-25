@@ -3,6 +3,7 @@ import type { Decision } from '../../../../engine/src/types';
 import type { PlayerView } from '../../../../room/src/views';
 import type { YearStep } from '../../../../room/src/room';
 import type { Send } from '../types';
+import { ChooseScreen } from './Choose';
 import { answersOf, type Answers } from './draft';
 import { EMPTY_OFFER, IncomingScreen, LobbyScreen, OfferAlert, offerOnShow, type OfferDraft } from './Lobby';
 import { Picker } from './Picker';
@@ -63,7 +64,9 @@ export function DecideScreen({ view, send }: { view: PlayerView; send: Send }) {
     return (
       <>
         {step === 'lobi' && <OfferAlert view={view} draft={offer} onDraft={patchOffer} />}
-        <Picker key={opened?.field ?? 'semua'} view={view} answers={answers} onAnswers={setAnswers} only={opened?.field} onDone={done} onCancel={opened?.step === step ? cancel : undefined} />
+        {ctx.mode === 'pemula'
+          ? <ChooseScreen view={view} answers={answers} onDone={done} onCancel={opened?.step === step ? cancel : undefined} />
+          : <Picker key={opened?.field ?? 'semua'} view={view} answers={answers} onAnswers={setAnswers} only={opened?.field} onDone={done} onCancel={opened?.step === step ? cancel : undefined} />}
       </>
     );
   }

@@ -37,7 +37,7 @@ function CardOption({ card, checked, onChange, count, slot }: { card: CardView |
       <input type="radio" name="cardId" checked={checked} onChange={onChange} disabled={unplayable} />
       <span className="policy-body">
         <span className="policy-name">{slot && <span className="slot" aria-hidden="true">{slot}</span>}{card ? card.name : 'Tidak memainkan kartu'}<VoteBadge count={count} /></span>
-        {card && <span className="policy-desc">{card.description}</span>}
+        {card?.description && <span className="policy-desc">{card.description}</span>}
         {card && (
           <span className="effects">
             {card.effects.map(e => <span key={e.stat} className={`effect ${e.good ? 'up' : 'down'}`}>{e.label} {e.arrows}</span>)}

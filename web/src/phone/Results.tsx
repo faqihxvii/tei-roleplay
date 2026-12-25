@@ -6,7 +6,7 @@ import { AnimatedNumber, SlideIn } from '../motion';
 import { QuizForm, QuizMine } from '../Quiz';
 import { FaceCard, RoleMark, RoleName } from '../shared';
 import { SurveyForm, SurveyThanks } from '../Survey';
-import { changeWord, COLLAPSE_LABEL, ENDING_LABEL, INDICATOR_LABEL } from '../text';
+import { changeWord, COLLAPSE_LABEL, ENDING_LABEL, INDICATOR_LABEL, signed } from '../text';
 import { Screen } from './Screen';
 import type { Send } from './types';
 import { useTitleFocus } from './year/useTitleFocus';
@@ -39,7 +39,7 @@ export function ResultsScreen({ view, send }: { view: PlayerView; send: Send }) 
       if (view.mySurvey?.open) return <SurveyForm survey={view.mySurvey} send={send} draftKey={draftKey} />;
       if (view.mySurvey?.done) return <SurveyThanks role={view.team!.role} />;
   }
-  return <ScoreScreen view={view} />;
+  return view.options.mode === 'pemula' ? <PlainScore view={view} /> : <ScoreScreen view={view} />;
 }
 
 /** Nothing to do here but watch the projector together. */
@@ -47,6 +47,51 @@ function LookUp({ view, expression, children }: { view: PlayerView; expression?:
   return (
     <Screen title="Lihat layar depan">
       <FaceCard role={view.team!.role} expression={expression}><p>{children}</p></FaceCard>
+    </Screen>
+  );
+}
+
+/** Pemula: the place, then the sum the goal bar has been keeping all game, line by line. */
+function PlainScore({ view }: { view: PlayerView }) {
+  const results = view.results!;
+  const { points } = view;
+  const role = view.team!.role;
+  const mine = results.teams.find(t => t.role === role)!;
+  const agenda = view.team!.agenda;
+  const top = Math.max(...results.teams.map(t => t.score));
+  const place = 1 + results.teams.filter(t => t.score > mine.score).length;
+  const shared = results.teams.some(t => t.role !== role && t.score === mine.score);
+  const collapsed = results.collapses.length > 0;
+  const lines: [string, number, string?][] = [
+    [mine.achieved ? 'Misi tercapai' : 'Misi belum tercapai', mine.achieved ? points.agenda : 0, agenda?.mission?.goals.map(g => g.text).join('. ')],
+    [ENDING_LABEL[results.ending], points.bonus[results.ending]],
+    ...(mine.pactsKept ? [[`Janji ditepati ${mine.pactsKept} kali`, mine.pactsKept * points.pactKept] as [string, number]] : []),
+    ...(mine.pactsBroken ? [[`Janji diingkari ${mine.pactsBroken} kali`, mine.pactsBroken * points.pactBroken] as [string, number]] : []),
+  ];
+  return (
+    <Screen
+      title={collapsed ? 'Negara runtuh' : place > 1 ? `Timmu peringkat ${place} dari ${results.teams.length}` : shared ? 'Seri, timmu juara bersama!' : 'Timmu menang!'}
+      action={<p className="dock-note">Pembahasannya ada di layar depan.</p>}
+    >
+      <FaceCard role={role} expression={endExpression(mine, collapsed, top)} tint="peran">
+        {collapsed ? (
+          <>
+            {results.collapses.map(c => <p key={c} className="font-bold">{COLLAPSE_LABEL[c]}.</p>)}
+            {/* A hidden Oknum is the only team that scores in a collapse. */}
+            <p>{mine.score ? 'Misi Oknum berhasil. Tim lain 0 poin.' : 'Poin hangus. Semua tim 0 poin.'}</p>
+          </>
+        ) : (
+          <dl className="score-sum">
+            {lines.map(([label, value, note]) => (
+              <div key={label}><dt>{label}{note && <small>{note}</small>}</dt><dd className={value > 0 ? 'text-success' : value < 0 ? 'text-danger' : ''}>{value ? signed(value) : '0'}</dd></div>
+            ))}
+          </dl>
+        )}
+        <p className="score-total"><span>Total</span><strong><AnimatedNumber value={mine.score} /></strong></p>
+      </FaceCard>
+      {view.debrief?.titles.filter(t => t.role === role).map(t => (
+        <p key={t.title} className="callout"><strong>{t.title}</strong><br />{t.reason}</p>
+      ))}
     </Screen>
   );
 }
@@ -66,8 +111,7 @@ function ScoreScreen({ view }: { view: PlayerView }) {
           <div><dt>Agenda {mine.agendaName}</dt><dd className={mine.achieved ? 'text-success' : 'text-danger'}>{mine.achieved ? '✓ Tercapai' : '✗ Gagal'}</dd></div>
           <div><dt>Janji ditepati</dt><dd>{mine.pactsKept}</dd></div>
           <div><dt>Janji dilanggar</dt><dd>{mine.pactsBroken}</dd></div>
-          {/* Pemula has no guessing phase. */}
-          {view.options.mode !== 'pemula' && <div><dt>Tebakan benar</dt><dd>{mine.correctGuesses}</dd></div>}
+          <div><dt>Tebakan benar</dt><dd>{mine.correctGuesses}</dd></div>
         </dl>
       </FaceCard>
       {view.debrief?.titles.filter(t => t.role === role).map(t => (

@@ -19,7 +19,9 @@
   .topbar .tag { font-size: var(--text-sm); }
   .topbar-end { display: flex; align-items: center; gap: var(--spacing-5); margin-left: auto; }
   .room-tag { white-space: nowrap; }
-  .year-rail { display: grid; grid-template-columns: repeat(5, var(--spacing-10)); gap: var(--spacing-1_5); }
+  .year-rail { display: grid; grid-auto-flow: column; grid-auto-columns: var(--spacing-10); gap: var(--spacing-1_5); }
+  .topbar-goal { font-size: var(--text-xs); line-height: var(--leading-snug); font-weight: var(--font-weight-bold); }
+  .topbar-goal span { display: block; }
   .year-rail li { height: 0.625rem; border-radius: var(--radius-full); background: color-mix(in srgb, currentColor 28%, transparent); }
   .year-rail li.on { background: currentColor; }
 
@@ -68,15 +70,6 @@
   .team-tile .stamp.small { top: auto; right: var(--spacing-3); bottom: 32%; font-size: var(--text-xl); }
   /* On near-black the cards are outlined in white, so the black foot keeps its edge. */
   [data-phase='hasil'] .team-tile { border-color: var(--color-surface); }
-  /* Pemula: the class sees every team's three options; the face moves beside the name. */
-  .team-row.with-options .team-tile { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto 1fr auto; text-align: left; }
-  .with-options .team-tile-face { grid-column: 1; padding-top: 0; border: none; }
-  .with-options .team-tile-face .portrait { width: 4.5rem; height: 4.5rem; }
-  .with-options .team-tile-name { align-self: center; padding-left: 0; line-height: var(--leading-display); }
-  .with-options .status { grid-column: 1 / -1; text-align: center; }
-  .tile-options { grid-column: 1 / -1; display: flex; flex-direction: column; gap: var(--spacing-2); padding: var(--spacing-3); border-top: var(--border-strong); }
-  .tile-options li { display: flex; align-items: flex-start; gap: var(--spacing-2); font-weight: var(--font-weight-semibold); line-height: var(--leading-snug); }
-  .tile-options .slot { width: var(--spacing-6); height: var(--spacing-6); font-size: var(--text-xs); }
   /* What a card says once it is open (Hasil, Buka agenda). */
   .tile-lines { display: flex; flex-direction: column; gap: var(--spacing-2); padding: 0 var(--spacing-3) var(--spacing-3); line-height: var(--leading-snug); }
   .tile-lines > p:first-child { font-size: var(--text-md); line-height: var(--leading-snug); font-weight: var(--font-weight-black); letter-spacing: var(--tracking-tight); }
@@ -369,6 +362,121 @@
   /* Three rows of charts share the stage's height. */
   .growth .panel-plot { width: min(100%, calc((100dvh - 25rem) * 0.56)); margin-inline: auto; }
   .growth .panel figcaption { font-size: var(--text-xs); margin: 0; }
+
+  /* ---------- Mode Pemula (PemulaYear, PemulaResults, the briefing) ---------- */
+  /* The goal leads the first line; the step stands small above its rail. */
+  .topbar.plain .topbar-goal { font-size: var(--text-lg); font-weight: var(--font-weight-black); letter-spacing: var(--tracking-tight); white-space: nowrap; }
+  .topbar.plain .topbar-goal span { display: inline; }
+  /* The goal takes the middle of the top line, so the count of reactions sits in the strip, over the Konsol button. */
+  .host:has(> .country-strip.plain) .reaction-count { top: auto; right: var(--spacing-gutter); bottom: calc(var(--spacing-16) + var(--spacing-6)); left: auto; padding: 0 var(--spacing-2); font-size: var(--text-xs); }
+  :root:has(.console-panel) .reaction-count { display: none; }
+  .topbar-where { display: flex; flex-direction: column; gap: var(--spacing-1); }
+  .topbar.plain .topbar-title { font-size: var(--text-md); }
+  .topbar.plain .tag { font-size: var(--text-sm); }
+  .topbar.plain .year-rail { grid-auto-columns: minmax(var(--spacing-6), 1fr); }
+  .topbar.plain .year-rail li { height: var(--spacing-1_5); }
+
+  /* The same white band as Lanjutan's, with needles. */
+  .country-strip.plain { padding-block: var(--spacing-2) var(--spacing-3); }
+  .country-strip.plain .plain-meters-key { font-size: var(--text-sm); }
+  .country-strip.plain .plain-meter { gap: var(--spacing-1_5); font-size: var(--text-md); line-height: var(--leading-snug); }
+  .country-strip.plain .plain-meter-name { font-weight: var(--font-weight-bold); white-space: nowrap; }
+  .country-strip.plain .plain-meter-note { font-size: var(--text-xs); }
+  .reveal.plain ~ .country-strip.plain .plain-meter { min-height: 6rem; }
+
+  /* One photo with one sentence on it. The words stand on ink, whatever the photo is. */
+  .scene { position: relative; display: flex; flex: 1; align-items: flex-end; min-height: 0; overflow: hidden; border: var(--border-heavy); border-radius: var(--radius-card-lg); background: var(--color-ink); color: var(--color-on-inverse); }
+  .scene .fp-photo { position: absolute; inset: 0; margin: 0; padding: 0; border: none; background: none; }
+  .scene .fp-photo img { width: 100%; height: 100%; max-height: none; object-fit: cover; object-position: 50% 30%; mix-blend-mode: normal; }
+  .scene .fp-photo figcaption { position: absolute; top: var(--spacing-3); right: var(--spacing-3); padding: var(--spacing-0) var(--spacing-3); border-radius: var(--radius-full); background: var(--color-surface); color: var(--color-ink); }
+  .scene-words { position: relative; width: 100%; padding: var(--spacing-16) var(--spacing-8) var(--spacing-6); background: linear-gradient(to top, var(--color-ink) 45%, transparent); }
+  .scene-words h1 { max-width: 24ch; font-size: var(--text-display-lg); line-height: var(--leading-display); padding-bottom: var(--descender-room); }
+  .scene-new { display: inline-flex; align-items: center; gap: var(--spacing-2); margin-top: var(--spacing-3); padding: var(--spacing-1) var(--spacing-4); border-radius: var(--radius-full); background: var(--color-highlight); color: var(--color-on-highlight); font-size: var(--text-display-sm); line-height: var(--leading-snug); }
+  .scene-row { display: grid; grid-template-columns: minmax(0, 1fr) 18rem; gap: var(--spacing-5); flex: 1; min-height: 0; }
+  .scene-row .scene-words h1 { font-size: var(--text-display-md); }
+
+  .team-dots { display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: var(--spacing-4); min-height: 0; }
+  .team-dots .timer.round { width: 11rem; }
+  .team-dots ul { display: flex; flex-direction: column; gap: var(--spacing-1_5); width: 100%; }
+  .team-dots li { display: flex; align-items: center; gap: var(--spacing-2); min-height: 3rem; padding: 0 var(--spacing-2) 0 var(--spacing-1); border: var(--border-strong); border-left: var(--rule-role) solid var(--role); border-radius: var(--radius-control); background: var(--color-surface); color: var(--color-ink); }
+  .team-dots .portrait { flex: none; width: 2.5rem; height: 2.5rem; }
+  .team-dots-name { flex: 1; min-width: 0; font-size: var(--text-md); line-height: var(--leading-none); font-weight: var(--font-weight-bold); letter-spacing: var(--tracking-tight); white-space: nowrap; }
+  .team-dot { display: grid; flex: none; place-items: center; min-width: 2.25rem; height: 2.25rem; border: 2px solid var(--color-ink); border-radius: var(--radius-full); font-size: var(--text-xs); font-weight: var(--font-weight-bold); }
+  .team-dots .done .team-dot { background: var(--color-ink); color: var(--color-on-inverse); font-size: var(--text-md); }
+
+  /* The needles stand taller than the bars, which leaves the deals and the news a little less room than in Lanjutan. */
+  .host:has(.country-strip.plain) .chapter-lobi .chapter-hint { display: flex; align-items: center; gap: var(--spacing-2); }
+  .host:has(.country-strip.plain) .deals.n2 .ticket-half { min-height: clamp(6rem, calc(50dvh - 16rem), 12rem); padding-block: var(--spacing-1); }
+  .host:has(.country-strip.plain) .deals.n2 .portrait { width: clamp(5.5rem, calc(50dvh - 17rem), 11rem); }
+  .host:has(.country-strip.plain) .chapter-hint .tag { font-size: var(--text-md); }
+  .host:has(.country-strip.plain) .deals.many .ticket-label { font-size: var(--text-sm); }
+  .host:has(.country-strip.plain) .deals.many .ticket-text { font-size: var(--text-md); }
+  .host:has(.country-strip.plain) .deals.many .ticket-note { font-size: var(--text-sm); }
+  /* From seven promises on there is a third row. */
+  .host:has(.country-strip.plain) .deals.many:has(> :nth-child(7)) { gap: var(--spacing-2); }
+  .host:has(.country-strip.plain) .deals.many:has(> :nth-child(7)) .ticket-half { padding-block: var(--spacing-1); }
+  .host:has(.country-strip.plain) .deals.many:has(> :nth-child(7)) .ticket-label { font-size: var(--text-xs); }
+  .host:has(.country-strip.plain) .deals.many:has(> :nth-child(7)) .ticket-text { font-size: var(--text-sm); }
+  /* A fallen country's line may run to two; the news gives way. */
+  .chapter-koran .country-line.fell { max-width: none; font-size: var(--text-xl); line-height: var(--leading-snug); }
+  .host:has(.country-strip.plain) .chapter-koran { gap: var(--spacing-3); }
+  .host:has(.country-strip.plain) .linimasa .bubble { padding-block: var(--spacing-2); }
+  .host:has(.country-strip.plain) .growth .panel-plot { width: min(100%, calc((100dvh - 28.5rem) * 0.56)); }
+
+  /* Hasil: the choice, then its joke; the cause on stage stands above the cards it came from. */
+  .reveal.plain { position: relative; }
+  /* The pills come once everything is shown, beside the headline, so the cards never move for them. */
+  .reveal.plain .view-pills { position: absolute; top: var(--spacing-1); right: 0; z-index: 1; }
+  .reveal.plain .reveal-stage { gap: var(--spacing-3); }
+  .reveal.plain.done .reveal-stage:not(:has(.reveal-cause)) { padding-top: var(--spacing-16); }
+  .reveal.plain .reveal-stage > * { margin-block: 0; }
+  .reveal.plain .reveal-stage > .why-card, .reveal.plain .reveal-stage > .deals { margin-block: auto; }
+  .reveal.plain .team-row { flex: 1; min-height: 0; }
+  .reveal.plain .team-tile { min-height: 0; }
+  /* Whatever a taller window has over 16:9 goes to the faces. */
+  .reveal.plain .team-tile-face .portrait { width: clamp(3.5rem, calc(100dvh - 40rem), 13rem); height: clamp(3.5rem, calc(100dvh - 40rem), 13rem); }
+  .reveal.plain .team-tile .tile-lines > p:first-child { font-size: var(--text-lg); line-height: var(--leading-snug); }
+  .reveal.plain .team-tile-name { padding-block: var(--spacing-1); font-size: var(--text-sm); }
+  .reveal.plain .tile-joke { font-size: var(--text-md); line-height: var(--leading-snug); }
+  .reveal-card.active .team-tile { border-color: var(--color-brand-soft); outline: var(--border-heavy); outline-color: var(--color-brand-soft); }
+  .reveal-cause { flex: none; min-height: 4.5rem; font-size: var(--text-display-md); line-height: var(--leading-display); }
+  .reveal-cause span { display: block; }
+  .reveal-cause small { display: block; margin-top: var(--spacing-1); font-size: var(--text-display-sm); font-weight: var(--font-weight-bold); letter-spacing: var(--tracking-tight); }
+  .why-card { gap: var(--spacing-5); padding: var(--spacing-8); }
+  .why-card h1, .country-line { font-size: var(--text-display-md); line-height: var(--leading-display); padding-bottom: var(--descender-room); }
+  .why-card p { font-size: var(--text-display-sm); }
+  .why-card li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: var(--spacing-5); padding-block: var(--spacing-3); border-top: var(--border-hairline); font-size: var(--text-display-sm); line-height: var(--leading-snug); }
+  .why-change { display: flex; align-items: center; gap: var(--spacing-3); font-weight: var(--font-weight-black); }
+  .why-change.baik { color: var(--color-success); }
+  .why-change.buruk { color: var(--color-danger); }
+  .why-cause { display: flex; align-items: center; gap: var(--spacing-2); }
+  .why-card.kolaps { border-color: var(--color-brand); background: var(--color-highlight); }
+
+  /* The final screen: the country and the winner, then every team's points as one sum. */
+  .results.plain { grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr); }
+  .results.plain.fallen { grid-template-columns: minmax(0, 1fr); }
+  .results.plain:not(.fallen) .ending h1 { font-size: var(--text-display-md); }
+  .results.plain .titles .card { flex-flow: row wrap; align-items: center; justify-content: space-between; }
+  .ending-winner { font-size: var(--text-display-md); line-height: var(--leading-display); font-weight: var(--font-weight-black); letter-spacing: var(--tracking-display); }
+  .points-table { overflow: hidden; border: var(--border-strong); border-collapse: separate; border-spacing: 0; border-radius: var(--radius-card-lg); background: var(--color-surface); color: var(--color-ink); font-size: var(--text-lg); line-height: var(--leading-snug); }
+  .points-table :is(th, td) { padding: var(--spacing-1_5) var(--spacing-4); text-align: right; vertical-align: middle; font-variant-numeric: tabular-nums; }
+  .points-table :is(th:first-child) { text-align: left; }
+  .points-table thead th { font-size: var(--text-md); }
+  .points-table tbody :is(th, td) { border-top: var(--border-hairline); font-weight: var(--font-weight-bold); }
+  .points-table .top :is(th, td) { background: var(--color-highlight); color: var(--color-on-highlight); }
+  .points-table small { display: block; font-size: var(--text-xs); }
+  .points-table .points-total { font-size: var(--text-xl); font-weight: var(--font-weight-black); }
+  .points-team, .points-part { display: inline-flex; align-items: center; gap: var(--spacing-2); }
+  .points-team .portrait { width: 3.25rem; height: 3.25rem; }
+
+  .briefing-plain .slot { width: var(--spacing-10); height: var(--spacing-10); font-size: var(--text-lg); letter-spacing: var(--tracking-normal); }
+  /* Clear of the Konsol button. */
+  .briefing-teams { padding-bottom: var(--spacing-12); }
+  .fallen-meters .plain-meters { font-size: var(--text-md); }
+  .fallen-meters .plain-meter { font-size: var(--text-md); line-height: var(--leading-snug); }
+  .briefing-plain { display: flex; flex-direction: column; gap: var(--spacing-6); margin-block: auto; }
+  .briefing-plain ol { display: flex; flex-direction: column; gap: var(--spacing-4); }
+  .briefing-plain li { display: flex; align-items: center; gap: var(--spacing-4); font-size: var(--text-display-md); line-height: var(--leading-snug); font-weight: var(--font-weight-bold); letter-spacing: var(--tracking-tight); }
 
   /* ---------- Big moments ---------- */
   .countdown { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--spacing-4); background: var(--color-ink); color: var(--color-on-inverse); }

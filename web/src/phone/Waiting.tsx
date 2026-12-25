@@ -10,6 +10,7 @@ import { Members } from './TeamCards';
 /** In the room, before the briefing: first without a team, then with one that can still change. */
 export function WaitingScreen({ view, onQuiz }: { view: PlayerView; onQuiz?: () => void }) {
   const team = view.team;
+  const pemula = view.options.mode === 'pemula';
   const action = onQuiz
     ? <><p className="dock-note">Sambil menunggu: 5 soal singkat, tidak dinilai.</p><button type="button" className="btn primary" onClick={onQuiz}>Mulai kuis awal</button></>
     : <p className="dock-note">{view.myQuiz?.done.pra ? 'Kuis awal terkirim. ' : ''}{team ? 'Tunggu fasilitator memulai.' : 'Tunggu fasilitator membagi tim.'}</p>;
@@ -21,7 +22,7 @@ export function WaitingScreen({ view, onQuiz }: { view: PlayerView; onQuiz?: () 
         <Screen key="tim" title={`Kamu di tim ${team.label}`} action={action}>
           <SlideIn key={team.role} className="screen-fill">
             <FaceCard role={team.role} expression="senang" tint="peran">
-              <p>{ROLE_BRIEF[team.role].focus}</p>
+              {!pemula && <p>{ROLE_BRIEF[team.role].focus}</p>}
               <Members view={view} />
               <p className="text-xs text-muted">Tim masih bisa berubah sampai permainan dimulai.</p>
             </FaceCard>
@@ -30,7 +31,7 @@ export function WaitingScreen({ view, onQuiz }: { view: PlayerView; onQuiz?: () 
       ) : (
         <Screen key="halo" title={`Halo, ${view.me.nickname}.`} action={action}>
           <Cast />
-          <HowToPlay pemula={view.options.mode === 'pemula'} />
+          {!pemula && <HowToPlay />}
         </Screen>
       )}
     </>

@@ -65,7 +65,7 @@
 
   /* ---------- fields and choices ---------- */
   .field { display: flex; flex-direction: column; gap: var(--spacing-1_5); font-weight: var(--font-weight-bold); }
-  .field small { font-weight: var(--font-weight-regular); }
+  .field small { font-size: var(--text-xs); font-weight: var(--font-weight-regular); }
   .field input, .field select, .field textarea { min-height: var(--spacing-control); padding: var(--spacing-2) var(--spacing-4); border: var(--border-strong); border-radius: var(--radius-control); background: var(--color-surface); color: var(--color-ink); font-weight: var(--font-weight-regular); }
   .field input { min-height: var(--spacing-button); font-size: var(--text-md); }
   .field textarea { min-height: var(--spacing-16); resize: vertical; }
@@ -292,7 +292,7 @@
 
   /* ---------- live reactions: the phone's four buttons ---------- */
   .reaction-bar { display: flex; justify-content: space-between; gap: var(--spacing-2); }
-  .reaction-btn { flex: 1; min-height: var(--spacing-12); border: var(--border-strong); border-radius: var(--radius-control); background: var(--color-surface); font-size: var(--text-lg); cursor: pointer; }
+  .reaction-btn { flex: 1; min-height: var(--spacing-control); border: var(--border-strong); border-radius: var(--radius-control); background: var(--color-surface); font-size: var(--text-lg); cursor: pointer; }
   .reaction-btn:active { transform: scale(0.92); background: var(--color-highlight); }
   .reaction-btn:disabled { cursor: default; }
 

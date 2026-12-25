@@ -51,15 +51,15 @@ export function RolePowers({ role }: { role: Role }) {
   );
 }
 
-/** What this role controls, its power and its friends (GDD, "Peran"), folded in the team sheet. */
-export function RoleBriefCard({ role, pemula }: { role: Role; pemula: boolean }) {
+/** Lanjutan: what this role controls, its power and its friends (GDD, "Peran"), folded in the team sheet. */
+export function RoleBriefCard({ role }: { role: Role }) {
   const brief = ROLE_BRIEF[role];
   return (
     <details className="card">
       <summary>Kartu peran: {ROLE_LABEL[role]}</summary>
       <div className="flex flex-col gap-3 pt-2">
         <p className="text-md"><Glossed text={brief.focus} /></p>
-        {!pemula && <RolePowers role={role} />}
+        <RolePowers role={role} />
         <p className="text-xs"><strong>Kawan dan lawan.</strong> {brief.allies}</p>
       </div>
     </details>

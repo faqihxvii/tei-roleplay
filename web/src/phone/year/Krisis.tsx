@@ -6,11 +6,25 @@ import { ReactionBar } from '../../Reactions';
 import { EffectChip, FaceCard } from '../../shared';
 import { Screen } from '../Screen';
 import type { Send } from '../types';
+import { ProblemCard } from './Problem';
 import { splitStory } from './story';
 
 /** Krisis: what happened and this year's rule. There is nothing to press; the facilitator moves the class on. */
 export function KrisisScreen({ view, send }: { view: PlayerView; send: Send }) {
   const crisis = view.crisis!;
+  // Pemula: the same card that will stand above the three choices, so Rapat only adds the choices.
+  if (view.options.mode === 'pemula') {
+    return (
+      <Screen action={(
+        <>
+          <p className="dock-note">Sebentar lagi timmu memilih.</p>
+          <ReactionBar onReact={kind => send({ t: 'react', kind })} />
+        </>
+      )}>
+        <ProblemCard view={view} big title />
+      </Screen>
+    );
+  }
   const { lead, rest } = splitStory(crisis.narrative);
   return (
     <Screen

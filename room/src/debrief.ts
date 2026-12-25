@@ -6,7 +6,7 @@ import { INITIAL_STATS, isPemula } from '../../engine/src/game';
 import { pactTermText } from '../../engine/src/pacts';
 import { INDICATORS, ROLES, type Delta, type GameState, type Indicator, type Role, type Stats, type YearLog } from '../../engine/src/types';
 import { REAL_WORLD, type RealWorldNote } from './content/realWorld';
-import { causeLabel, causeRole, describeDecision, groupDeltas, isIndicator, STAT_NAME, type CauseGroup } from './labels';
+import { cardLabel, causeLabel, causeRole, describeDecision, groupDeltas, isIndicator, STAT_NAME, type CauseGroup } from './labels';
 import type { RoomSnapshot } from './room';
 
 // Guided debrief (GDD, "Mode debrief di layar utama"): timeline, cause-and-effect chains,
@@ -106,9 +106,9 @@ const publicOf = (stats: Stats) => {
 
 const statsBefore = (game: GameState, year: number): Stats => (year > 1 ? game.log[year - 2]!.statsAfter : INITIAL_STATS);
 
-const worse = (stat: Indicator, delta: number) => (stat === 'harga' || stat === 'keresahan' ? delta > 0 : delta < 0);
+export const worse = (stat: Indicator, delta: number) => (stat === 'harga' || stat === 'keresahan' ? delta > 0 : delta < 0);
 
-function inDanger(stat: Indicator, value: number): boolean {
+export function inDanger(stat: Indicator, value: number): boolean {
   switch (stat) {
     case 'harga': return value >= 6;
     case 'kerja': return value <= 4;
@@ -157,7 +157,7 @@ function originOf(game: GameState, cause: string, year: number): ChainLink['orig
     for (const delayed of card.delayed ?? []) {
       const log = game.log[year - delayed.inYears - 1];
       if (log && log.decisions[card.role].cardId === id && !log.cancelled.includes(id)) {
-        return { year: log.year, label: `${ROLE_LABEL[card.role]} memainkan ${card.name}`, role: card.role };
+        return { year: log.year, label: `${ROLE_LABEL[card.role]} ${isPemula(game) ? 'memilih' : 'memainkan'} ${cardLabel(id)}`, role: card.role };
       }
     }
   }

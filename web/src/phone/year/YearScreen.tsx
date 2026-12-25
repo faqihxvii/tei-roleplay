@@ -4,6 +4,7 @@ import { coachFor } from './coach';
 import { DecideScreen } from './Decide';
 import { KrisisScreen } from './Krisis';
 import { LinimasaScreen } from './LinimasaFeed';
+import { OutcomeScreen } from './Outcome';
 import { RevealScreen } from './Reveal';
 
 interface StepProps { view: PlayerView; send: Send; now: () => number }
@@ -18,15 +19,17 @@ function StepScreen({ view, send, now }: StepProps) {
   // One instance for Rapat, Negosiasi and Pengesahan keeps the draft; a new year or team starts clean.
   if (view.decision) return <DecideScreen key={`${view.year}-${view.decision.role}`} view={view} send={send} />;
   if (view.step === 'koran') return <LinimasaScreen view={view} send={send} now={now} />;
+  if (view.options.mode === 'pemula') return <OutcomeScreen view={view} send={send} now={now} />;
   return <RevealScreen view={view} send={send} now={now} />;
 }
 
 function Coach({ view }: { view: PlayerView }) {
   if (!view.practice) return null;
   const coach = coachFor(view.step!, view.options.mode === 'pemula');
+  const words = view.me.isSpokesperson && coach.spokesperson ? coach.spokesperson : coach.phone;
   return (
     <aside className="callout plain coach" role="note">
-      <strong>Latihan, tidak dihitung.</strong> {view.me.isSpokesperson && coach.spokesperson ? coach.spokesperson : coach.phone}
+      <strong>Latihan, tidak dihitung.</strong> {words}
     </aside>
   );
 }

@@ -15,13 +15,13 @@
   /* "Pengesahan, tahun 1" beside a paused clock is the widest this row gets on a small phone. */
   @media (max-width: 23rem) { .phone-head-row { gap: var(--spacing-1_5); } .phone-where > p:first-child { letter-spacing: var(--tracking-tight); } }
   [data-phase='hasil'] .phone-where .tag { background: var(--color-on-inverse); color: var(--color-ink); }
-  /* The year as five segments: done and current in the field's ink, the rest a quarter of it. */
-  .step-rail { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--spacing-1_5); }
+  /* The year as segments, one per step: done and current in the field's ink, the rest a quarter of it. */
+  .step-rail { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--spacing-1_5); }
   .step-rail li { height: 8px; border-radius: var(--radius-full); background: color-mix(in srgb, currentColor 28%, transparent); }
   .step-rail li.on { background: currentColor; }
   /* The team's own cards, one tap away on every screen. */
   .team-button { flex: none; display: grid; border: 3px solid var(--phase-ink); border-radius: var(--radius-control); overflow: hidden; cursor: pointer; }
-  .team-button .role-mark { min-width: var(--spacing-tap); height: var(--spacing-10); border-radius: var(--radius-none); font-size: var(--text-xs); }
+  .team-button .role-mark { min-width: var(--spacing-tap); height: max(var(--spacing-10), 38px); border-radius: var(--radius-none); font-size: var(--text-xs); }
 
   .phone-page { display: flex; flex: 1; flex-direction: column; }
   /* One screen: its content, then its action at the bottom, always within the thumb's reach. */

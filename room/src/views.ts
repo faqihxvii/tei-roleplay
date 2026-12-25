@@ -1,21 +1,23 @@
 import { agendasForRole, getAgenda } from '../../engine/src/content/agendas';
 import { getCrisis } from '../../engine/src/content/crises';
-import { plainName } from '../../engine/src/content/plain';
+import { countCard, missionMoves, MISSIONS, type MissionGoal, type MissionMove } from '../../engine/src/content/missions';
 import { getCard } from '../../engine/src/content/policies';
+import { crisisProblem } from '../../engine/src/content/problems';
 import { ROLE_LABEL } from '../../engine/src/content/roles';
 import { applyDeltas, canBelanja, canMogok, canPlay, cardEffects, INITIAL_STATS, isLeverFrozen, isPemula } from '../../engine/src/game';
 import { PACT_TERMS, pactTermText, SUGGESTED_DEALS, termsForRole, type PactTermId } from '../../engine/src/pacts';
 import { RULES } from '../../engine/src/rules';
-import { getEnding, indexNegara, SCORE, type Ending } from '../../engine/src/scoring';
+import { endingAt, getEnding, indexNegara, SCORE, type Ending } from '../../engine/src/scoring';
 import { INDICATORS, ROLES, type Collapse, type Decision, type Delta, type Effects, type GameMode, type GameState, type Indicator, type Lever, type Role, type Stat, type Stats } from '../../engine/src/types';
 import { debriefView, history, type DebriefView, type YearHistory } from './debrief';
 import type { FrontPage } from './koran';
-import { causeRole, describeDecision, groupDeltas, isIndicator, OWN_RESOURCE, STAT_NAME, type CauseGroup } from './labels';
+import { cardLabel, causeRole, describeDecision, groupDeltas, isIndicator, OWN_RESOURCE, STAT_NAME, type CauseGroup } from './labels';
 import { QUIZ, quizScore } from './content/quiz';
 import { SURVEY } from './content/survey';
 import { sessionReport, surveySummary, type SessionReport, type SurveySummary } from './report';
 import { REAL_WORLD } from './content/realWorld';
 import { DECIDING_STEPS, MAX_PACTS_PER_TEAM, type QuizStage, type FinalVote, type LockSource, type PactRecord, type Room, type RoomOptions, type RoomPhase, type Tempo, type YearStep } from './room';
+import { yearWhy, type YearWhy } from './why';
 
 // What each screen may see. The projected host screen never receives agendas, hands or private
 // resources; a phone receives only its own team's (GDD, "UX/UI": secrets never reach the main screen).
@@ -52,7 +54,10 @@ export interface PactView {
 
 export interface RevealTeam {
   role: Role;
+  /** What it decided; in Pemula one line, the response's plain name. */
   lines: string[];
+  /** Pemula: the response's satirical name and description, told only now, as the citizens' reaction. */
+  joke: { name: string; description: string } | null;
   cancelled: boolean;
   source: LockSource;
 }
@@ -66,6 +71,11 @@ export interface RevealView {
   collapses: Collapse[];
   statsBefore: PublicStats;
   statsAfter: PublicStats;
+  /** The country index and ending on `statsBefore`, for screens that hold the result back until it is shown. */
+  indexBefore: number;
+  endingBefore: Ending;
+  /** Pemula: what changed on the country's meters and what did most of it; null in Lanjutan. */
+  why: YearWhy | null;
   pacts: PactView[];
 }
 
@@ -81,9 +91,11 @@ export interface EffectView {
 
 export interface CardView {
   id: string;
+  /** Pemula: the same as `plain`. */
   name: string;
-  /** Pemula: what the choice literally does; the satirical name is told at the reveal. */
+  /** Pemula: what the choice literally does; the satirical name is told at the reveal (RevealTeam.joke). */
   plain: string;
+  /** Empty in Pemula, where it is part of the joke. */
   description: string;
   effects: EffectView[];
   delayed: EffectView[];
@@ -138,10 +150,15 @@ interface Common extends Clock {
   options: RoomOptions;
   tempo: Tempo;
   stats: PublicStats | null;
+  /** Indeks Negara of `stats`, 0–10, and how the game would end on it now. */
+  index: number | null;
+  ending: Ending | null;
   crisis: {
     /** Card id, for the illustration slot (public/art/manifest.json). */
     id: string;
     title: string;
+    /** Pemula: the crisis in one plain sentence; null in Lanjutan. */
+    problem: string | null;
     ruleText: string;
     category: string;
     narrative: string;
@@ -217,12 +234,20 @@ export interface PlayerView extends Common {
     label: string;
     members: string[];
     spokesperson: string | null;
-    agenda: { name: string; description: string; status: string } | null;
+    /** `achieved`: the mission would count if the game ended on the board now on screen. */
+    agenda: {
+      name: string; description: string; status: string; achieved: boolean;
+      /** Pemula: the mission in everyday words and its progress; `before` is where the year's choices started, on year-end screens. */
+      mission: { plain: string; goals: MissionGoal[]; before: { goals: MissionGoal[]; achieved: boolean } | null } | null;
+    } | null;
+    /** Pemula, on year-end screens: what the team's own choice did, apart from everything else that year. */
+    choice: { effects: EffectView[]; delayed: EffectView[] } | null;
     /** Kesepakatan so far, in points: the only score known before the end. */
     promises: { kept: number; broken: number; points: number };
     resource: { stat: Stat; label: string; value: number; change: number | null } | null;
   } | null;
-  decision: (DecisionContext & { myProposal: Decision | null }) | null;
+  /** `missions`: Pemula, per card of the hand, what it would do to the team's own mission. */
+  decision: (DecisionContext & { myProposal: Decision | null; missions: Record<string, MissionMove[]> }) | null;
   myQuiz: {
     open: QuizStage | null;
     questions: { id: string; text: string; options: string[] }[];
@@ -236,6 +261,8 @@ export interface PlayerView extends Common {
     terms: Record<Role, { id: string; text: string }[]>;
     /** Ready-made deals with each other team, written from this team's side. */
     suggestions: { to: Role; fromTerm: string; toTerm: string; fromText: string; toText: string }[];
+    /** Pemula: the response behind each term and what it does, the same words every class reads; no team's numbers. */
+    choices: Record<string, { cardId: string; name: string; effects: EffectView[]; delayed: EffectView[] }>;
     maxPacts: number;
   } | null;
   /** End-of-session survey, from the debrief's Penutup on. */
@@ -267,9 +294,9 @@ function cardView(game: GameState, role: Role, id: string): CardView {
   const requires = Object.entries(card.requires ?? {}).map(([stat, min]) => `Butuh ${STAT_NAME[stat as Stat]} ≥ ${min}`).join(', ');
   return {
     id,
-    name: card.name,
-    plain: plainName(id) ?? card.name,
-    description: card.description,
+    name: cardLabel(id),
+    plain: cardLabel(id),
+    description: pemula ? '' : card.description,
     effects: effectViews(now),
     delayed: later.flatMap(d => effectViews(d.effects)),
     playable: canPlay(game, role, id),
@@ -329,9 +356,18 @@ function revealView(room: Room): RevealView | null {
   if (!game || !record || !log || log.year !== record.year) return null;
   const previous = game.log.at(-2);
   const impact = (role: Role) => log.deltas.filter(d => isIndicator(d.stat) && causeRole(d.cause) === role).reduce((sum, d) => sum + Math.abs(d.amount), 0);
+  const pemula = isPemula(game);
+  const joke = (id: string | null) => {
+    if (!pemula || !id) return null;
+    const { name, description } = getCard(id);
+    return { name, description };
+  };
+  // The board as teams decided: last year's end plus this year's crisis.
+  const before = afterCrisis(previous?.statsAfter ?? INITIAL_STATS, log.openingDeltas);
   const teams = ROLES.map(role => ({
     role,
-    lines: describeDecision(log.decisions[role], log.bungaAfter, isPemula(game)),
+    lines: describeDecision(log.decisions[role], log.bungaAfter, pemula),
+    joke: joke(log.decisions[role].cardId),
     cancelled: !!log.decisions[role].cardId && log.cancelled.includes(log.decisions[role].cardId!),
     source: record.lockSource[role],
     impact: impact(role),
@@ -342,9 +378,11 @@ function revealView(room: Room): RevealView | null {
     groups: groupDeltas(log.deltas, log.decisions, isIndicator),
     events: log.events,
     collapses: game.log.at(-1) === log ? game.collapses : [],
-    // The board as teams decided: last year's end plus this year's crisis.
-    statsBefore: publicStats(afterCrisis(previous?.statsAfter ?? INITIAL_STATS, log.openingDeltas), previous?.bungaAfter ?? 3),
+    statsBefore: publicStats(before, previous?.bungaAfter ?? 3),
     statsAfter: publicStats(log.statsAfter, log.bungaAfter),
+    indexBefore: indexNegara(before),
+    endingBefore: endingAt(indexNegara(before)),
+    why: pemula ? yearWhy(log, before) : null,
     pacts: s.pacts.filter(p => p.year === log.year && p.status === 'disepakati').map(p => pactView(room, p)),
   };
 }
@@ -393,6 +431,7 @@ function common(room: Room): Common {
     crisis = {
       id: card.id,
       title: card.title,
+      problem: s.options.mode === 'pemula' ? crisisProblem(card.id) : null,
       ruleText: card.ruleText,
       category: card.category,
       narrative: card.narrative,
@@ -407,6 +446,7 @@ function common(room: Room): Common {
   // The practice country is shown as year 0; internally it is its own year 1.
   const year = room.inPractice ? 0 : room.year;
   const pemula = s.options.mode === 'pemula';
+  const index = stats && indexNegara(stats);
   return {
     code: s.code,
     phase: s.phase,
@@ -423,6 +463,8 @@ function common(room: Room): Common {
     pausedMs: s.pausedMs,
     stepStartedAt: s.telemetry.current?.startedAt ?? null,
     stats,
+    index,
+    ending: !game || index === null ? null : game.collapses.length ? 'kolaps' : endingAt(index),
     crisis,
     pemilu: !!game && s.phase === 'tahun' && !room.inPractice && year === game.maxYears && !resolvedView,
     teams: ROLES.map(role => ({
@@ -540,6 +582,8 @@ export function playerView(room: Room, playerId: string, cache: ViewCache = newV
     const agendaId = game && s.phase !== 'gabung' ? game.agendas[role] : null;
     const agenda = agendaId ? getAgenda(agendaId) : null;
     const resolvedView = s.step === 'pengungkapan' || s.step === 'koran' || s.phase === 'tebak' || s.phase === 'selesai';
+    // The engine opens the next year at once; the year-end screens still show the one that just ended.
+    const onScreen = game && resolvedView && game.log.length ? { ...game, stats: game.log.at(-1)!.statsAfter } : game;
     const tally = room.pactTally()[role];
     const resourceStat = OWN_RESOURCE[role];
     let resource: NonNullable<PlayerView['team']>['resource'] = null;
@@ -556,7 +600,11 @@ export function playerView(room: Room, playerId: string, cache: ViewCache = newV
       label: ROLE_LABEL[role],
       members: room.members(role).map(p => p.nickname),
       spokesperson: spokesperson?.nickname ?? null,
-      agenda: agenda && game ? { name: agenda.name, description: agenda.description, status: agenda.status(resolvedView && game.log.length ? { ...game, stats: game.log.at(-1)!.statsAfter } : game) } : null,
+      agenda: agenda && onScreen ? {
+        name: agenda.name, description: agenda.description, status: agenda.status(onScreen), achieved: agenda.achieved(onScreen),
+        mission: missionView(onScreen, role, resolvedView && s.phase === 'tahun'),
+      } : null,
+      choice: game && resolvedView && s.phase === 'tahun' ? choiceView(game, role) : null,
       promises: { ...tally, points: tally.kept * SCORE.pactKept + tally.broken * SCORE.pactBroken },
       resource,
     };
@@ -566,7 +614,7 @@ export function playerView(room: Room, playerId: string, cache: ViewCache = newV
   if (role && deciding(room)) {
     let context = cache.decisions.get(role);
     if (!context) cache.decisions.set(role, (context = decisionContext(room, role)));
-    decision = { ...context, myProposal: s.proposals[playerId]?.decision ?? null };
+    decision = { ...context, myProposal: s.proposals[playerId]?.decision ?? null, missions: missionPreviews(s.game!, role) };
   }
 
   let lobby: PlayerView['lobby'] = null;
@@ -586,7 +634,16 @@ export function playerView(room: Room, playerId: string, cache: ViewCache = newV
         if (mine && theirs) add(mine, theirs);
       }
     }
-    lobby = { terms, suggestions, maxPacts: MAX_PACTS_PER_TEAM };
+    const choices: NonNullable<PlayerView['lobby']>['choices'] = {};
+    if (mode === 'pemula' && game) {
+      for (const r of ROLES) {
+        for (const cardId of game.hands[r]) {
+          const { name, effects, delayed } = cardView(game, r, cardId);
+          choices[slotTerm(r, cardId)] = { cardId, name, effects, delayed };
+        }
+      }
+    }
+    lobby = { terms, suggestions, choices, maxPacts: MAX_PACTS_PER_TEAM };
   }
 
   let final: PlayerView['final'] = null;
@@ -634,6 +691,55 @@ export function playerView(room: Room, playerId: string, cache: ViewCache = newV
   };
 }
 
+const slotTerm = (role: Role, cardId: string) => termsForRole(role, 'pemula').find(t => t.slot === cardId.slice(-1))!.id;
+
+type MissionView = NonNullable<NonNullable<PlayerView['team']>['agenda']>['mission'];
+
+/** The team's mission on the board on screen and, at the year's end, on the board its choices started from. */
+function missionView(onScreen: GameState, role: Role, yearEnd: boolean): MissionView {
+  const mission = isPemula(onScreen) ? MISSIONS[onScreen.agendas[role]] : undefined;
+  if (!mission) return null;
+  const log = onScreen.log.at(-1);
+  let before: NonNullable<MissionView>['before'] = null;
+  if (yearEnd && log) {
+    const earlier = onScreen.log.slice(0, -1);
+    const stats = afterCrisis(earlier.at(-1)?.statsAfter ?? INITIAL_STATS, log.openingDeltas);
+    const cardId = log.decisions[role].cardId;
+    // A bribe that came out was never counted.
+    const counted = cardId && !(getCard(cardId).tags.includes('lobi') && !log.deltas.some(d => d.cause === 'lobi:berhasil'));
+    const counters = {
+      ...(counted ? countCard(onScreen.counters, getCard(cardId), -1) : onScreen.counters),
+      hargaPernahBahaya: earlier.some(l => l.statsAfter.harga >= 7),
+      kerjaPernahRendah: earlier.some(l => l.statsAfter.kerja <= 5),
+    };
+    before = { goals: mission.goals(stats, counters), achieved: getAgenda(onScreen.agendas[role]).achieved({ ...onScreen, stats, counters, collapses: [] }) };
+  }
+  return { plain: mission.plain, goals: mission.goals(onScreen.stats, onScreen.counters), before };
+}
+
+function missionPreviews(game: GameState, role: Role): Record<string, MissionMove[]> {
+  const mission = isPemula(game) ? MISSIONS[game.agendas[role]] : undefined;
+  if (!mission) return {};
+  const now = mission.goals(game.stats, game.counters);
+  return Object.fromEntries(game.hands[role].map(id => {
+    const card = getCard(id);
+    const stats = { ...game.stats };
+    applyDeltas(stats, (Object.entries(cardEffects(game, card).now) as [Stat, number][]).map(([stat, amount]) => ({ stat, amount, cause: id })));
+    return [id, missionMoves(now, mission.goals(stats, countCard(game.counters, card, 1)))];
+  }));
+}
+
+/** What the team's own response did in the year that just ended, and what it still has coming. */
+function choiceView(game: GameState, role: Role): NonNullable<PlayerView['team']>['choice'] {
+  const log = game.log.at(-1);
+  const cardId = log?.decisions[role].cardId;
+  if (!isPemula(game) || !log || !cardId) return null;
+  const cause = `kartu:${cardId}`;
+  const now: Effects = {};
+  for (const d of log.deltas) if (d.cause === cause) now[d.stat] = (now[d.stat] ?? 0) + d.amount;
+  return { effects: effectViews(now), delayed: game.pipeline.filter(e => e.cause === cause).flatMap(e => effectViews(e.effects)) };
+}
+
 const GOOD_WHEN_UP: Partial<Record<Stat, number>> = { harga: -1, kerja: 1, kas: 1, kepercayaan: 1, keresahan: -1 };
 
 /** How good a response is for the country, from the effects printed on it. */
@@ -645,7 +751,6 @@ function countryScore(cardId: string): number {
 
 /** Pemula suggestions: the two pairings of this team's and the other team's responses best for the country. */
 function goodPairs(game: GameState, mine: Role, theirs: Role): [PactTermId, PactTermId][] {
-  const slotTerm = (role: Role, cardId: string) => termsForRole(role, 'pemula').find(t => t.slot === cardId.slice(-1))!.id;
   const pairs = game.hands[mine].flatMap(a => game.hands[theirs].map(b => ({ a, b, score: countryScore(a) + countryScore(b) })));
   return pairs.sort((x, y) => y.score - x.score).slice(0, 2).map(p => [slotTerm(mine, p.a), slotTerm(theirs, p.b)]);
 }

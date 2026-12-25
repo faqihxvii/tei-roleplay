@@ -4,17 +4,46 @@ import type { PlayerView } from '../../../room/src/views';
 import { Glossed } from '../Glossary';
 import { FaceCard, RoleMark } from '../shared';
 import { HowToPlay } from './HowToPlay';
+import { MissionCard } from './Mission';
 import { Screen } from './Screen';
 import { Stepper, type StepperStep } from './Stepper';
 import { AgendaCard, Members, Resource, RolePowers } from './TeamCards';
 import { useTitleFocus } from './year/useTitleFocus';
 
+export function BriefingScreen(props: { view: PlayerView; onQuiz?: () => void }) {
+  return props.view.options.mode === 'pemula' ? <PemulaBriefing {...props} /> : <LanjutanBriefing {...props} />;
+}
+
+/** Pemula: how to win and the secret mission, on one screen. Everything else is told when it first matters. */
+function PemulaBriefing({ view, onQuiz }: { view: PlayerView; onQuiz?: () => void }) {
+  const { agenda, bonus } = view.points;
+  return (
+    <Screen
+      title={`Kamu tim ${view.team!.label}`}
+      action={(
+        <>
+          <p className="dock-note">Tunggu fasilitator memulai.</p>
+          {onQuiz && <button type="button" className="btn primary" onClick={onQuiz}>Kuis awal, 5 soal</button>}
+        </>
+      )}
+    >
+      <ol className="card how-to">
+        {[
+          'Tiap tahun ada krisis. Pilih satu tindakan.',
+          <>Di akhir: misi tercapai <strong>+{agenda}</strong> poin, negara bertahan <strong>+{bonus.bertahan}</strong>, sejahtera <strong>+{bonus.sejahtera}</strong>.</>,
+          <>Negara runtuh: semua tim <strong>0</strong>.</>,
+        ].map((text, i) => <li key={i}><span className="slot" aria-hidden="true">{i + 1}</span><p>{text}</p></li>)}
+      </ol>
+      {view.team!.agenda && <MissionCard agenda={view.team!.agenda} points={agenda} />}
+    </Screen>
+  );
+}
+
 /** The task here is reading, one card at a time: who you are, what you secretly want, what you control. */
-export function BriefingScreen({ view, onQuiz }: { view: PlayerView; onQuiz?: () => void }) {
+function LanjutanBriefing({ view, onQuiz }: { view: PlayerView; onQuiz?: () => void }) {
   const [stage, setStage] = useState<'kuis' | 'baca' | 'selesai'>('kuis');
   useTitleFocus(stage);
   const team = view.team!;
-  const pemula = view.options.mode === 'pemula';
 
   // The cards explain what the quiz asks, so an unanswered pre quiz is offered before them.
   if (stage === 'kuis' && onQuiz) {
@@ -72,12 +101,11 @@ export function BriefingScreen({ view, onQuiz }: { view: PlayerView; onQuiz?: ()
         </>
       ),
     },
-    // Pemula has no levers or powers to learn.
-    ...(pemula ? [] : [{ id: 'kuasa', title: 'Yang bisa kamu atur', ready: true, content: <div className="card"><RolePowers role={team.role} /></div> }]),
+    { id: 'kuasa', title: 'Yang bisa kamu atur', ready: true, content: <div className="card"><RolePowers role={team.role} /></div> },
     {
       id: 'main', title: 'Cara bermain', ready: true, content: (
         <>
-          <HowToPlay pemula={pemula} />
+          <HowToPlay />
           <p className="callout"><strong>Kawan dan lawan.</strong> <Glossed text={ROLE_BRIEF[team.role].allies} /></p>
         </>
       ),

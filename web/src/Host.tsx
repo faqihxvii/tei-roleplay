@@ -14,7 +14,9 @@ import { ReactionLayer, useReactionLayer } from './Reactions';
 import { Board, BoardLegend, roleProps, StepAnnouncer, TeiLogo } from './shared';
 import { phaseOf, whereLabel } from './text';
 import { EdisiKhusus } from './EdisiKhusus';
+import { briefingLines } from './hostText';
 import { GuessScreen, TopBar, YearScreen } from './MainScreens';
+import { PemulaYear } from './PemulaYear';
 import { storage, useClockOffset, useRoomSocket } from './socket';
 
 // The projected main screen. Before the game it doubles as the team console (room code, QR,
@@ -79,7 +81,7 @@ function CreateRoom({ onCreated }: { onCreated: (code: string, hostToken: string
           <div className="check-grid">
             <label className="check">
               <input type="radio" name="mode" checked={mode === 'pemula'} onChange={() => setMode('pemula')} />
-              <span><strong>Pemula.</strong> Setiap tim memilih satu dari tiga respons, dengan akibat yang tertulis jelas. Cocok untuk kelas pertama.</span>
+              <span><strong>Pemula.</strong> Setiap tim memilih satu dari tiga tindakan, dengan akibat yang tertulis jelas. Aturan baru muncul satu per satu: saling janji di tahun 2, hasil tahun depan di tahun 3.</span>
             </label>
             <label className="check">
               <input type="radio" name="mode" checked={mode === 'lanjutan'} onChange={() => setMode('lanjutan')} />
@@ -103,7 +105,7 @@ function CreateRoom({ onCreated }: { onCreated: (code: string, hostToken: string
           <div className="check-grid">
             <label className="check">
               <input type="checkbox" checked={latihan} onChange={e => setLatihan(e.target.checked)} />
-              <span><strong>Tahun 0 latihan.</strong> Satu putaran terpandu 3 menit. Hasilnya dibuang.</span>
+              <span><strong>Tahun 0 latihan.</strong> {mode === 'pemula' ? 'Satu putaran percobaan, sekitar 2 menit.' : 'Satu putaran terpandu 3 menit.'} Hasilnya dibuang.</span>
             </label>
             <label className="check">
               <input type="checkbox" checked={kuis} onChange={e => setKuis(e.target.checked)} />
@@ -111,7 +113,7 @@ function CreateRoom({ onCreated }: { onCreated: (code: string, hostToken: string
             </label>
             <label className="check">
               <input type="checkbox" checked={santai} onChange={e => setSantai(e.target.checked)} />
-              <span><strong>Tempo Santai.</strong> Rapat, Negosiasi dan Pengesahan 50% lebih lama.</span>
+              <span><strong>Tempo Santai.</strong> Waktu diskusi tim 50% lebih lama.</span>
             </label>
             <label className="check">
               <input type="checkbox" checked={oknum} onChange={e => setOknum(e.target.checked)} />
@@ -175,7 +177,7 @@ function HostRoom({ code, token, onLost }: { code: string; token: string; onLost
       <ReactionLayer floating={reactions.floating} counts={reactions.counts} />
       {view.phase === 'gabung' && <Lobby view={view} send={send} />}
       {view.phase === 'briefing' && <Briefing view={view} send={send} />}
-      {view.phase === 'tahun' && <YearScreen view={view} now={clock.now} send={send} />}
+      {view.phase === 'tahun' && (view.options.mode === 'pemula' ? <PemulaYear view={view} now={clock.now} send={send} /> : <YearScreen view={view} now={clock.now} send={send} />)}
       {view.phase === 'tebak' && <GuessScreen view={view} send={send} />}
       {view.phase === 'selesai' && view.debrief && <DebriefScreen view={view} send={send} consoleOpen={consoleOpen} />}
       {view.phase !== 'gabung' && (
@@ -245,6 +247,33 @@ function Lobby({ view, send }: { view: HostView; send: (m: ClientMessage) => voi
 }
 
 function Briefing({ view, send }: { view: HostView; send: (m: ClientMessage) => void }) {
+  const actions = (
+    <div className="briefing-actions">
+      {view.options.latihan ? (
+        <>
+          <button className="btn primary big" onClick={() => send({ t: 'begin', practice: true })}>Mulai Tahun 0 (latihan)</button>
+          <button className="btn big" onClick={() => send({ t: 'begin', practice: false })}>Lewati latihan</button>
+        </>
+      ) : (
+        <button className="btn primary big" onClick={() => send({ t: 'begin', practice: false })}>Mulai Tahun 1</button>
+      )}
+      <QuizCount view={view} stage="pra" />
+    </div>
+  );
+  if (view.options.mode === 'pemula') {
+    // Goal, rules and points only; the meters explain themselves once the first crisis moves them.
+    return (
+      <>
+        <TopBar view={view} />
+        <section className="briefing-plain">
+          <h1 className="chapter-question">Lima tim, satu negara.</h1>
+          <ol>{briefingLines(view.points).map((line, i) => <li key={line}><span className="slot" aria-hidden="true">{i + 1}</span>{line}</li>)}</ol>
+          {actions}
+        </section>
+        <div className="briefing-teams"><Teams view={view} /></div>
+      </>
+    );
+  }
   return (
     <>
       <TopBar view={view} />
@@ -252,17 +281,7 @@ function Briefing({ view, send }: { view: HostView; send: (m: ClientMessage) => 
         <div className="chapter-words">
           <h1 className="chapter-question">Baca kartu peranmu</h1>
           <p className="chapter-hint">Agenda rahasiamu ada di HP. Jangan perlihatkan ke tim lain.</p>
-          <div className="briefing-actions">
-            {view.options.latihan ? (
-              <>
-                <button className="btn primary big" onClick={() => send({ t: 'begin', practice: true })}>Mulai Tahun 0 (latihan)</button>
-                <button className="btn big" onClick={() => send({ t: 'begin', practice: false })}>Lewati latihan</button>
-              </>
-            ) : (
-              <button className="btn primary big" onClick={() => send({ t: 'begin', practice: false })}>Mulai Tahun 1</button>
-            )}
-            <QuizCount view={view} stage="pra" />
-          </div>
+          {actions}
         </div>
         {view.stats && <Diorama stats={view.stats} />}
       </section>

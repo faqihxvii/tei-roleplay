@@ -6,12 +6,35 @@ import { ownPromises } from '../../promises';
 import { FaceCard, HoldButton, Stamp } from '../../shared';
 import { Screen } from '../Screen';
 import type { Send } from '../types';
+import { Effects } from '../../plain/Effects';
+import { MissionRows } from '../Mission';
+import { PromiseRow } from './Choose';
 import { decisionRows, sameDecision } from './draft';
 
 /** The decision on a card, and what it does to each promise. */
 function Decided({ view, decision, sealed = false }: { view: PlayerView; decision: Decision; sealed?: boolean }) {
   const [card, ...levers] = decisionRows(view.decision!, decision);
   const promises = ownPromises(view.pacts, decision);
+  const ctx = view.decision!;
+  const chosen = ctx.hand.find(c => c.id === decision.cardId);
+  if (ctx.mode === 'pemula') {
+    return (
+      <SlideIn className="decided flex grow flex-col">
+        <div className="sealed-card">
+          <FaceCard role={decision.role} expression={promises.some(p => !p.holds) ? 'panik' : 'senang'}>
+            <p className="card-title">{card!.label}</p>
+            {chosen && (
+              <Effects now={chosen.effects} later={chosen.delayed} role={ctx.role} lastYear={view.year === view.maxYears}>
+                <MissionRows moves={ctx.missions[chosen.id]} />
+                {promises.map(p => <PromiseRow key={p.pact.id} promise={p} view={view} />)}
+              </Effects>
+            )}
+          </FaceCard>
+          {sealed && <Stamp>SAH</Stamp>}
+        </div>
+      </SlideIn>
+    );
+  }
   return (
     <SlideIn className={`decided flex grow flex-col ${promises.length > 1 ? 'gap-2 many-promises' : 'gap-4'}${promises.length ? ' has-promises' : ''}`}>
       <div className="sealed-card">
@@ -45,6 +68,7 @@ export function SealScreen({ view, send, edited, onChange, onMajority }: {
   const shown = (jubir && edited) || ctx.majority;
   const promises = ownPromises(view.pacts, shown);
   const broken = promises.filter(p => !p.holds).length;
+  const pemula = ctx.mode === 'pemula';
   const ownPick = !!edited && !sameDecision(edited, ctx.majority);
   if (!jubir) {
     return (
@@ -53,11 +77,11 @@ export function SealScreen({ view, send, edited, onChange, onMajority }: {
         action={(
           <>
             <p className="dock-note">Kalau waktu habis, suara terbanyak yang dipakai.</p>
-            <button type="button" className="btn small" onClick={onChange}>{ctx.myProposal ? 'Ganti pilihanku' : 'Pilih kebijakan'}</button>
+            <button type="button" className="btn small" onClick={onChange}>{ctx.myProposal ? 'Ganti pilihanku' : pemula ? 'Pilih satu' : 'Pilih kebijakan'}</button>
           </>
         )}
       >
-        <p>Ini suara terbanyak timmu. Jubir yang mengesahkannya.</p>
+        <p>{ctx.proposers || !pemula ? 'Ini suara terbanyak timmu. Jubir yang mengesahkannya.' : 'Belum ada yang memilih.'}</p>
         <Decided view={view} decision={shown} />
       </Screen>
     );
@@ -68,17 +92,17 @@ export function SealScreen({ view, send, edited, onChange, onMajority }: {
       action={(
         <>
           {/* With several deals a warning can still be below the fold, so the count stands beside the button. */}
-          {promises.length > 1 && broken > 0 && <p className="dock-note" role="status">Keputusan ini mengingkari {broken} janji: −{broken} poin.</p>}
+          {!pemula && promises.length > 1 && broken > 0 && <p className="dock-note" role="status">Keputusan ini mengingkari {broken} janji: −{broken} poin.</p>}
           {/* Remounted when the decision changes, so a hold can never seal something other than what is on screen. */}
           <HoldButton key={JSON.stringify(shown)} label="Tahan untuk SAH" onConfirm={() => send({ t: 'lock', decision: shown })} />
           <div className={ownPick ? 'dock-pair' : 'contents'}>
-            <button type="button" className="btn small" onClick={onChange}>Ganti kebijakan</button>
+            <button type="button" className="btn small" onClick={onChange}>{pemula ? 'Ganti pilihan' : 'Ganti kebijakan'}</button>
             {ownPick && <button type="button" className="btn small" onClick={onMajority}>Suara terbanyak</button>}
           </div>
         </>
       )}
     >
-      <p role="status">{ownPick ? 'Ini pilihanmu sebagai Jubir.' : ctx.proposers ? `Suara terbanyak timmu, ${ctx.proposers} dari ${ctx.members} sudah memilih.` : 'Belum ada yang memilih. Tekan Ganti kebijakan dulu.'}</p>
+      <p role="status">{ownPick ? 'Ini pilihanmu sebagai Jubir.' : ctx.proposers ? `Suara terbanyak timmu, ${ctx.proposers} dari ${ctx.members} sudah memilih.` : `Belum ada yang memilih. Tekan ${pemula ? 'Ganti pilihan' : 'Ganti kebijakan'} dulu.`}</p>
       <Decided view={view} decision={shown} />
     </Screen>
   );

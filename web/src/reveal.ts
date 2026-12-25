@@ -43,11 +43,11 @@ export function useReveal(view: PlayerView, now: () => number): RevealProgress {
 }
 
 /**
- * The country and the team's own number as the phone may show them. During Hasil the server already
+ * The country (with its index and ending) and the team's own number as the phone may show them. During Hasil the server already
  * sends the year's end, so until the projector has shown every cause these stay at the year's start.
  */
-export function shownNow(view: PlayerView, progress: RevealProgress): { stats: PublicStats | null; resource: NonNullable<PlayerView['team']>['resource'] } {
+export function shownNow(view: PlayerView, progress: RevealProgress): Pick<PlayerView, 'stats' | 'index' | 'ending'> & { resource: NonNullable<PlayerView['team']>['resource'] } {
   const resource = view.team?.resource ?? null;
-  if (view.step !== 'pengungkapan' || progress.board || !view.reveal) return { stats: view.stats, resource };
-  return { stats: view.reveal.statsBefore, resource: resource && { ...resource, value: resource.value - (resource.change ?? 0), change: null } };
+  if (view.step !== 'pengungkapan' || progress.board || !view.reveal) return { stats: view.stats, index: view.index, ending: view.ending, resource };
+  return { stats: view.reveal.statsBefore, index: view.reveal.indexBefore, ending: view.reveal.endingBefore, resource: resource && { ...resource, value: resource.value - (resource.change ?? 0), change: null } };
 }

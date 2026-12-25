@@ -7,10 +7,12 @@ import { Portrait } from '../../art';
 import { SlideIn } from '../../motion';
 import { dealSides, ownPromises } from '../../promises';
 import { FaceCard, OptionTile, RoleMark, roleProps, Ticket } from '../../shared';
+import { goodAndBad } from '../../plain/words';
 import { Screen } from '../Screen';
 import { Stepper } from '../Stepper';
 import type { Send } from '../types';
 import { cardName } from './draft';
+import { choiceOf, offerTitle, PlainDeal, PromiseRule, termsOf } from './PlainDeal';
 import { ReadyDock } from './Ready';
 import { alreadyOnTable, partnersOf, rowStatus, tableOf } from './table';
 import { useArmed } from './useArmed';
@@ -98,16 +100,19 @@ export function IncomingScreen({ view, send, draft, onDraft, pact }: LobbyProps 
     send({ t: 'pactRespond', pactId: pact.id, accept });
   };
   const later = () => onDraft({ later: [...draft.later, pact.id] });
+  const pemula = view.options.mode === 'pemula';
+  const terms = termsOf(pact, role);
   const breaks = !!view.decision?.proposers && ownPromises([{ ...pact, status: 'disepakati' }], view.decision.locked?.decision ?? view.decision.majority).some(p => !p.holds);
   return (
     <Screen
-      title={`${ROLE_LABEL[partner]} mengajak barter`}
+      title={pemula ? offerTitle(partner) : `${ROLE_LABEL[partner]} mengajak barter`}
+      className={pemula ? 'plain-offer' : ''}
       action={jubir ? (
         <>
-          <p className="dock-note">{RULE}</p>
+          {!pemula && <p className="dock-note">{RULE}</p>}
           <div className="dock-pair">
-            <button type="button" className="btn" disabled={!armed} onClick={() => answer(false)}>Tolak</button>
-            <button type="button" className="btn primary" disabled={!armed} onClick={() => answer(true)}>Setuju</button>
+            <button type="button" className="btn" disabled={!armed} onClick={() => answer(false)}><AnswerWords word="Tolak" note={pemula && 'bebas pilih'} /></button>
+            <button type="button" className="btn primary" disabled={!armed} onClick={() => answer(true)}><AnswerWords word="Setuju" note={pemula && `ditepati: +${view.points.pactKept}`} /></button>
           </div>
           <button type="button" className="btn small" onClick={later}>Jawab nanti</button>
         </>
@@ -119,12 +124,19 @@ export function IncomingScreen({ view, send, draft, onDraft, pact }: LobbyProps 
       )}
     >
       <SlideIn className="flex grow flex-col gap-3">
-        <DealTicket partner={partner} role={role} get={get} give={give} />
+        {pemula
+          ? <><PromiseRule view={view} /><PlainDeal view={view} partner={partner} {...terms} /></>
+          : <DealTicket partner={partner} role={role} get={get} give={give} />}
       </SlideIn>
       {breaks && <p className="card-warning text-center">Pilihan timmu sekarang belum menepati janji ini.</p>}
       {others > 0 && <p className="dock-note">{others} tawaran lain menunggu.</p>}
     </Screen>
   );
+}
+
+/** An answer's word, and in Pemula what it means underneath. */
+function AnswerWords({ word, note }: { word: string; note: string | false }) {
+  return note ? <span className="answer-words">{word}<small>{note}</small></span> : word;
 }
 
 export function LobbyScreen(props: LobbyProps & { onPolicy: () => void }) {
@@ -144,6 +156,7 @@ function TableScreen({ view, send, draft, onDraft, onPolicy }: LobbyProps & { on
   const jubir = view.me.isSpokesperson;
   const table = tableOf(view.pacts, role, lobby?.maxPacts);
   const waiting = table.incoming.length;
+  const pemula = view.options.mode === 'pemula';
   const title = !jubir ? 'Bantu Jubir menawar' : !lobby ? 'Bicara dengan tim lain' : table.full ? 'Janji timmu sudah penuh' : 'Mau barter dengan siapa?';
   const start = (to: Role) => {
     const hasDeals = lobby!.suggestions.some(s => s.to === to);
@@ -152,6 +165,7 @@ function TableScreen({ view, send, draft, onDraft, onPolicy }: LobbyProps & { on
   };
   return (
     <Screen title={title} action={<ReadyDock view={view} send={send} />}>
+      {pemula && !table.rows.length && <PromiseRule view={view} />}
       {waiting > 0 && (
         <div className="callout offer-alert" role="status">
           <p>{waiting} tawaran menunggu jawaban.</p>
@@ -166,7 +180,7 @@ function TableScreen({ view, send, draft, onDraft, onPolicy }: LobbyProps & { on
         : (
           <SlideIn className="flex grow flex-col">
             <FaceCard role={role}>
-              <p className="card-title">Tim mana yang bisa membantu kalian?</p>
+              {!pemula && <p className="card-title">Tim mana yang bisa membantu kalian?</p>}
               <p className="year-copy">Jubir ({view.team!.spokesperson ?? '-'}) yang menawar dan menjawab. Bisikkan idemu, atau ikut datangi tim lain.</p>
             </FaceCard>
           </SlideIn>
@@ -174,7 +188,7 @@ function TableScreen({ view, send, draft, onDraft, onPolicy }: LobbyProps & { on
       {table.rows.length > 0 && (
         <section className="flex flex-col gap-3">
           <h2>Janji timmu <span className="deal-count">{table.agreed} disepakati</span></h2>
-          <ul className="flex flex-col gap-3">{table.rows.map(p => <DealRow key={p.id} pact={p} role={role} onWithdraw={jubir ? () => send({ t: 'pactRespond', pactId: p.id, accept: false }) : undefined} />)}</ul>
+          <ul className="flex flex-col gap-3">{table.rows.map(p => <DealRow key={p.id} view={view} pact={p} role={role} onWithdraw={jubir ? () => send({ t: 'pactRespond', pactId: p.id, accept: false }) : undefined} />)}</ul>
         </section>
       )}
       <PolicyLine view={view} onPolicy={onPolicy} />
@@ -197,8 +211,10 @@ function PartnerGrid({ view, maxPacts, onPick }: { view: PlayerView; maxPacts: n
   );
 }
 
-function DealRow({ pact, role, onWithdraw }: { pact: PactView; role: Role; onWithdraw?: () => void }) {
+function DealRow({ view, pact, role, onWithdraw }: { view: PlayerView; pact: PactView; role: Role; onWithdraw?: () => void }) {
   const { partner, give, get } = dealSides(pact, role);
+  const terms = termsOf(pact, role);
+  const pemula = view.options.mode === 'pemula';
   return (
     <li className={`deal-row ${pact.status}`}>
       <div className="deal-row-head">
@@ -206,8 +222,8 @@ function DealRow({ pact, role, onWithdraw }: { pact: PactView; role: Role; onWit
         <strong className="grow">{ROLE_LABEL[partner]}</strong>
         <span className={`tag${pact.status === 'disepakati' ? '' : ' soft'}`}>{rowStatus(pact, role)}</span>
       </div>
-      <p><strong>Kamu dapat:</strong> {get}</p>
-      <p><strong>Kamu janji:</strong> {give}</p>
+      <p><strong>{pemula ? 'Mereka pilih' : 'Kamu dapat'}:</strong> {pemula ? choiceOf(view, terms.theirs, get) : get}</p>
+      <p><strong>{pemula ? 'Kamu pilih' : 'Kamu janji'}:</strong> {pemula ? choiceOf(view, terms.mine, give) : give}</p>
       {onWithdraw && pact.status === 'diajukan' && <button type="button" className="btn small self-start" onClick={onWithdraw}>Tarik tawaran</button>}
     </li>
   );
@@ -219,16 +235,17 @@ function PolicyLine({ view, onPolicy }: { view: PlayerView; onPolicy: () => void
   const decision = ctx.locked?.decision ?? ctx.majority;
   const broken = ownPromises(view.pacts, decision).filter(p => !p.holds);
   const mine = ctx.myProposal;
+  const pemula = ctx.mode === 'pemula';
   return (
     <section className="card">
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex-1">
-          <p className="kicker">{ctx.locked ? 'Kebijakan timmu, sudah sah' : 'Kebijakan timmu sementara'}</p>
+          <p className="kicker">{pemula ? 'Pilihan' : 'Kebijakan'} timmu{ctx.locked ? ', sudah sah' : ' sementara'}</p>
           <p className="text-md font-bold">{ctx.locked || ctx.proposers ? cardName(ctx, decision.cardId) : 'Belum ada yang memilih'}</p>
         </div>
-        {!ctx.locked && <button type="button" className="btn small" aria-label={mine ? 'Ganti pilihanku' : 'Pilih kebijakan'} onClick={onPolicy}>{mine ? 'Ganti' : 'Pilih'}</button>}
+        {!ctx.locked && <button type="button" className="btn small" aria-label={mine ? 'Ganti pilihanku' : pemula ? 'Pilih satu' : 'Pilih kebijakan'} onClick={onPolicy}>{mine ? 'Ganti' : 'Pilih'}</button>}
       </div>
-      {broken.map(p => <p key={p.pact.id} className="card-warning">Pilihan ini mengingkari janji ke {ROLE_LABEL[p.partner]}: {p.give}.</p>)}
+      {broken.map(p => <p key={p.pact.id} className="card-warning">{pemula ? `Ingkar janji ke ${ROLE_LABEL[p.partner]}: ${view.points.pactBroken} poin`.replace('-', '−') : `Pilihan ini mengingkari janji ke ${ROLE_LABEL[p.partner]}: ${p.give}`}.</p>)}
     </section>
   );
 }
@@ -249,6 +266,7 @@ function ReadyMade({ view, send, draft, onDraft, to }: LobbyProps & { to: Role }
   const at = draft.index % deals.length;
   const deal = deals[at]!;
   const blocked = blockedReason(view, deal.fromTerm, deal.toTerm);
+  const pemula = view.options.mode === 'pemula';
   const offer = () => {
     send({ t: 'pactPropose', to, fromTerm: deal.fromTerm as PactTermId, toTerm: deal.toTerm as PactTermId });
     onDraft({ page: 'meja', to: null });
@@ -258,7 +276,7 @@ function ReadyMade({ view, send, draft, onDraft, to }: LobbyProps & { to: Role }
       title={`Tawaran ke ${ROLE_LABEL[to]}`}
       action={(
         <>
-          <p className="dock-note" role="status">{deals.length > 1 ? `Tawaran ${at + 1} dari ${deals.length}. ` : ''}{RULE}</p>
+          <p className="dock-note" role="status">{deals.length > 1 ? `Tawaran ${at + 1} dari ${deals.length}. ` : ''}{!pemula && RULE}</p>
           <button type="button" className="btn primary" disabled={!!blocked} onClick={offer}>{blocked ?? `Tawarkan ke ${ROLE_LABEL[to]}`}</button>
           <div className={deals.length > 1 ? 'dock-pair' : 'contents'}>
             {deals.length > 1 && <button type="button" className="btn small" onClick={() => onDraft({ index: (at + 1) % deals.length })}>Tawaran lain</button>}
@@ -268,11 +286,19 @@ function ReadyMade({ view, send, draft, onDraft, to }: LobbyProps & { to: Role }
       )}
     >
       {backButton(onDraft)}
-      <SlideIn key={`${deal.fromTerm}-${deal.toTerm}`} from="kanan" className="flex grow flex-col">
-        <DealTicket partner={to} role={view.team!.role} get={deal.toText} give={deal.fromText} />
+      <SlideIn key={`${deal.fromTerm}-${deal.toTerm}`} from="kanan" className={`flex grow flex-col${pemula ? ' gap-3' : ''}`}>
+        {pemula ? <PlainDeal view={view} partner={to} theirs={deal.toTerm} mine={deal.fromTerm} /> : <DealTicket partner={to} role={view.team!.role} get={deal.toText} give={deal.fromText} />}
       </SlideIn>
     </Screen>
   );
+}
+
+/** In Pemula a promise is a choice, so it says what it does. */
+function termNote(view: PlayerView, term: string): ReactNode {
+  const choice = view.lobby!.choices[term];
+  if (!choice) return undefined;
+  const { good, bad } = goodAndBad([...choice.effects, ...choice.delayed], view.team!.role);
+  return <>{good && <span className="block">Baik: {good}</span>}{bad && <span className="block">Buruk: {bad}</span>}</>;
 }
 
 /** A deal of the team's own: our promise, then theirs. */
@@ -283,7 +309,7 @@ function OwnDeal({ view, send, draft, onDraft, to }: LobbyProps & { to: Role }) 
   const terms = (of: Role, field: 'mine' | 'theirs') => (
     <fieldset className="tiles">
       <legend className="sr-only">Pilih satu janji</legend>
-      {lobby.terms[of].map(t => <OptionTile key={t.id} name={field} checked={draft[field] === t.id} onChange={() => onDraft({ [field]: t.id })} title={t.text} />)}
+      {lobby.terms[of].map(t => <OptionTile key={t.id} name={field} checked={draft[field] === t.id} onChange={() => onDraft({ [field]: t.id })} title={choiceOf(view, t.id, t.text)} note={termNote(view, t.id)} />)}
     </fieldset>
   );
   const offer = () => {
@@ -306,7 +332,7 @@ function OwnDeal({ view, send, draft, onDraft, to }: LobbyProps & { to: Role }) 
           ready: !!draft.theirs && !blocked,
           content: (
             <>
-              <p>Sebagai gantinya, kalian berjanji: <strong>{lobby.terms[role].find(t => t.id === draft.mine)?.text}</strong>.</p>
+              <p>Sebagai gantinya, kalian berjanji: <strong>{choiceOf(view, draft.mine, lobby.terms[role].find(t => t.id === draft.mine)?.text ?? '')}</strong>.</p>
               {terms(to, 'theirs')}
               {blocked && <p className="card-warning" role="status">{blocked}. Pilih janji lain.</p>}
             </>

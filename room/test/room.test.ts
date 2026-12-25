@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { getAgenda } from '../../engine/src/content/agendas';
+import { getCard } from '../../engine/src/content/policies';
+import { plainName } from '../../engine/src/content/plain';
+import { CRISIS_PROBLEMS } from '../../engine/src/content/problems';
 import { canPlay } from '../../engine/src/game';
+import { indexNegara } from '../../engine/src/scoring';
 import { ROLES, type Decision, type Role } from '../../engine/src/types';
 import { parseClientMessage } from '../src/protocol';
 import { cleanNickname, MAX_PLAYERS, neutralDecision, Room, RoomError, STEP_MS } from '../src/room';
@@ -654,10 +658,24 @@ test('Pemula: phones vote on the three responses, kesepakatan name them, and the
   const deal = lobby.suggestions.find(s => s.to === 'buruh')!;
   room.proposePact(usaha, 'buruh', deal.fromTerm as never, deal.toTerm as never, 'pY', T0);
   const shown = playerView(room, spokesperson(room, 'buruh')).pacts.find(p => p.id === 'pY')!;
-  assert.match(shown.fromText, /^Pengusaha memilih ".+"$/);
+  // Before the reveal every response goes by its plain name, and the joke is nowhere on the phone.
+  const hand = playerView(room, usaha).decision!.hand;
+  assert.ok(hand.some(c => shown.fromText === `Pengusaha memilih "${c.plain}"`));
+  for (const c of hand) {
+    assert.deepEqual([c.name, c.description], [plainName(c.id), '']);
+    for (const text of [JSON.stringify(playerView(room, usaha)), JSON.stringify(hostView(room))]) assert.ok(!text.includes(getCard(c.id).description), c.id);
+  }
+  room.propose(usaha, { ...neutralDecision('pengusaha'), cardId: hand[0]!.id } as Decision, T0);
   room.next(T0); // pengesahan
   room.next(T0); // pengungkapan: a card per team, and no lever nobody was asked about
-  assert.ok(hostView(room).reveal!.teams.every(t => t.lines.length === 1));
+  const reveal = hostView(room).reveal!;
+  assert.ok(reveal.teams.every(t => t.lines.length === 1));
+  const played = room.state.game!.log.at(-1)!.decisions.pengusaha.cardId!;
+  const team = reveal.teams.find(t => t.role === 'pengusaha')!;
+  assert.deepEqual(team.lines, [plainName(played)]);
+  assert.deepEqual(team.joke, { name: getCard(played).name, description: getCard(played).description });
+  assert.ok(reveal.groups.filter(g => g.cause === `kartu:${played}`).every(g => g.label === `Pengusaha: ${plainName(played)}`));
+  assert.ok(reveal.why!.lines.length <= 3);
   // Play to the end: no tebak phase in Pemula.
   while (room.phase === 'tahun') room.next(T0);
   assert.equal(room.phase, 'selesai');
@@ -677,6 +695,58 @@ test('Pemula: the mission shows where it stands, promises add up, and points com
   const after = playerView(room, pem);
   const game = room.state.game!;
   assert.equal(after.team!.agenda!.status, getAgenda(game.agendas.pemerintah).status({ ...game, stats: game.log.at(-1)!.statsAfter }));
+});
+
+test('Pemula: mission, preview and result of a choice reach only the own team; a deal shows the printed effects of both halves', () => {
+  const room = pemulaInRapat();
+  while (room.year === 1 || room.state.step !== 'lobi') room.next(T0);
+  const views = ROLES.map(role => playerView(room, spokesperson(room, role)));
+  for (const v of views) {
+    assert.ok(v.team!.agenda!.mission!.goals.length);
+    assert.deepEqual(Object.keys(v.decision!.missions).sort(), v.decision!.hand.map(c => c.id).sort());
+    // What a response does is printed on it, the same for whoever reads it.
+    for (const other of views) {
+      for (const card of other.decision!.hand) assert.deepEqual(Object.values(v.lobby!.choices).find(c => c.cardId === card.id)?.effects, card.effects);
+    }
+  }
+  const board = JSON.stringify(hostView(room));
+  for (const key of ['"mission"', '"missions"', '"choices"', '"goals"']) assert.ok(!board.includes(key), key);
+  const buruh = spokesperson(room, 'buruh');
+  room.propose(buruh, { ...neutralDecision('buruh'), cardId: playerView(room, buruh).decision!.hand[0]!.id } as Decision, T0);
+  room.next(T0); // pengesahan
+  room.next(T0); // pengungkapan
+  assert.ok(playerView(room, buruh).team!.choice);
+  const after = JSON.stringify(hostView(room));
+  for (const key of ['"mission"', '"choice"', '"goals"']) assert.ok(!after.includes(key), key);
+});
+
+test('the country index and ending follow the board on screen, and Pemula tells the crisis in one sentence', () => {
+  const room = pemulaInRapat();
+  const rapat = hostView(room);
+  assert.equal(rapat.index, indexNegara(room.state.game!.stats));
+  assert.equal(rapat.ending, 'bertahan');
+  assert.equal(rapat.crisis!.problem, CRISIS_PROBLEMS[rapat.crisis!.id]);
+  assert.equal(typeof playerView(room, spokesperson(room, 'buruh')).team!.agenda!.achieved, 'boolean');
+  while (room.state.step !== 'pengungkapan') room.next(T0);
+  const hasil = hostView(room);
+  // The engine has already opened next year's crisis; the screens still stand on this year's end.
+  assert.equal(hasil.index, indexNegara(room.state.game!.log.at(-1)!.statsAfter));
+  assert.equal(hasil.reveal!.indexBefore, rapat.index);
+  assert.equal(hasil.reveal!.endingBefore, rapat.ending);
+});
+
+test('Lanjutan keeps its card names and gets none of Pemula\'s extras', () => {
+  const room = inRapat();
+  assert.equal(hostView(room).crisis!.problem, null);
+  const pem = spokesperson(room, 'pemerintah');
+  const card = playerView(room, pem).decision!.hand.find(c => c.playable)!;
+  assert.deepEqual([card.name, card.description], [getCard(card.id).name, getCard(card.id).description]);
+  room.propose(pem, { ...neutralDecision('pemerintah'), cardId: card.id } as Decision, T0);
+  while (room.state.step !== 'pengungkapan') room.next(T0);
+  const reveal = hostView(room).reveal!;
+  const team = reveal.teams.find(t => t.role === 'pemerintah')!;
+  assert.equal(team.lines[0], `Kartu: ${card.name}`);
+  assert.deepEqual([team.joke, reveal.why], [null, null]);
 });
 
 // ---------- Linimasa TEI ----------
