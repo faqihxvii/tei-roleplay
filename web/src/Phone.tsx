@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ClientMessage, ServerMessage } from '../../room/src/protocol';
+import type { PemainSederhana } from '../../room/src/sederhana/tampilan';
 import type { PlayerView } from '../../room/src/views';
 import { useHaptics } from './haptics';
 import { BriefingScreen } from './phone/Briefing';
@@ -14,6 +15,7 @@ import { WaitingScreen } from './phone/Waiting';
 import { useTitleFocus } from './phone/year/useTitleFocus';
 import { YearScreen } from './phone/year/YearScreen';
 import { QuizForm } from './Quiz';
+import { PhoneSederhana } from './sederhana/PhoneSederhana';
 import { StepAnnouncer, TeiLogo } from './shared';
 import { storage, useClockOffset, useRoomSocket } from './socket';
 import { phaseOf, whereLabel } from './text';
@@ -35,11 +37,11 @@ export function Phone() {
   const [session, setSession] = useState<Session | null>(initialSession);
   const sessionRef = useRef(session);
   sessionRef.current = session;
-  const [view, setView] = useState<PlayerView | null>(null);
+  const [view, setView] = useState<PlayerView | PemainSederhana | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [kicked, setKicked] = useState(false);
-  useHaptics(view);
+  useHaptics(view && !('jenis' in view) ? view : null);
   const clock = useClockOffset();
 
   const hello = (): ClientMessage | null => {
@@ -128,10 +130,24 @@ export function Phone() {
     return <JoinForm busy={!!session} error={error} onJoin={(code, nickname) => { setError(null); setSession({ code, nickname }); }} />;
   }
 
-  return (
-    <main className="phone" data-phase={phaseOf(view)}>
+  const banners = (
+    <>
       {status !== 'terhubung' && <p className="banner" role="status">{status === 'terputus' ? 'Sinyal putus. Menyambung ulang…' : 'Menghubungkan…'}</p>}
       {notice && <p className="banner warn" role="alert">{notice}</p>}
+    </>
+  );
+  if ('jenis' in view) {
+    return (
+      <main className="phone sederhana" data-phase={view.phase !== 'tahun' ? 'muda' : view.step === 'janji' ? 'rapat' : view.step === 'pilih' ? 'pengesahan' : 'lobi'}>
+        {banners}
+        <PhoneSederhana view={view} send={send} now={clock.now} onLeave={leave} />
+      </main>
+    );
+  }
+
+  return (
+    <main className="phone" data-phase={phaseOf(view)}>
+      {banners}
       <StepAnnouncer label={whereLabel(view)} />
       <PhoneShell view={view} now={clock.now}><CurrentScreen view={view} send={send} now={clock.now} onLeave={leave} /></PhoneShell>
     </main>

@@ -10,6 +10,8 @@ import { HOST_ONLY, parseClientMessage, PLAYER_ONLY, type ClientMessage, type Se
 import { sessionReport } from './report';
 import { postReport, type FileReportStore } from './reportStore';
 import { Room, RoomError } from './room';
+import { RuangSederhana } from './sederhana/ruang';
+import { tampilanHost, tampilanPemain } from './sederhana/tampilan';
 import type { SnapshotStore } from './store';
 import { hostView, newViewCache, playerView } from './views';
 
@@ -46,7 +48,7 @@ interface Conn {
 }
 
 interface LiveRoom {
-  room: Room;
+  room: Room | RuangSederhana;
   conns: Set<Conn>;
   saveTimer?: NodeJS.Timeout;
   /** The host screen has opened at least once; later opens count as reconnects. */
@@ -77,7 +79,7 @@ export async function createRoomServer(options: RoomServerOptions) {
   const joinLimit = new RateLimiter(120 * scale, 60_000);
   const lookupLimit = new RateLimiter(120 * scale, 60_000);
 
-  for (const snapshot of await store.loadAll()) rooms.set(snapshot.code, { room: Room.restore(snapshot), conns: new Set() });
+  for (const snapshot of await store.loadAll()) rooms.set(snapshot.code, { room: 'jenis' in snapshot ? RuangSederhana.restore(snapshot) : Room.restore(snapshot), conns: new Set() });
 
   const app = express();
   app.disable('x-powered-by');
@@ -115,7 +117,7 @@ export async function createRoomServer(options: RoomServerOptions) {
     let code = roomCode();
     while (rooms.has(code)) code = roomCode();
     const hostToken = newToken();
-    const room = Room.create({ code, hostToken, seed: newSeed(), options: { oknum: req.body?.oknum === true, latihan: req.body?.latihan === true, kuis: req.body?.kuis === true, mode: req.body?.mode === 'lanjutan' ? 'lanjutan' : 'pemula', crisisPack: CRISIS_PACKS.some(p => p.id === req.body?.crisisPack) ? req.body.crisisPack as string : LATEST_PACK }, tempo: req.body?.tempo === 'santai' ? 'santai' : 'normal', now: now() });
+    const room = req.body?.mode === 'sederhana' ? RuangSederhana.create({ code, hostToken, seed: newSeed(), now: now() }) : Room.create({ code, hostToken, seed: newSeed(), options: { oknum: req.body?.oknum === true, latihan: req.body?.latihan === true, kuis: req.body?.kuis === true, mode: req.body?.mode === 'lanjutan' ? 'lanjutan' : 'pemula', crisisPack: CRISIS_PACKS.some(p => p.id === req.body?.crisisPack) ? req.body.crisisPack as string : LATEST_PACK }, tempo: req.body?.tempo === 'santai' ? 'santai' : 'normal', now: now() });
     rooms.set(code, { room, conns: new Set() });
     void persist(code);
     res.status(201).json({ code, hostToken });
@@ -199,13 +201,13 @@ export async function createRoomServer(options: RoomServerOptions) {
             return;
           }
           bind(conn, live, 'host');
-          if (live.hostSeen) live.room.noteReconnect('host');
+          if (live.hostSeen && live.room instanceof Room) live.room.noteReconnect('host');
           live.hostSeen = true;
           send(conn.ws, { t: 'welcome', as: 'host' });
         } else {
           let player = message.t === 'resume' ? live.room.playerByToken(message.token) : undefined;
           if (message.t === 'resume' && !player) throw new RoomError('token-salah');
-          if (message.t === 'resume') live.room.noteReconnect('player');
+          if (message.t === 'resume' && live.room instanceof Room) live.room.noteReconnect('player');
           if (message.t === 'join') {
             if (!joinLimit.allow(conn.ip)) {
               send(conn.ws, { t: 'error', code: 'terlalu-cepat', message: 'Terlalu banyak percobaan masuk. Tunggu sebentar.' });
@@ -241,6 +243,7 @@ export async function createRoomServer(options: RoomServerOptions) {
         return;
       }
       if (message.t === 'clientError') {
+        if (!(room instanceof Room)) return;
         room.noteClientError(conn.kind === 'host' ? 'host' : 'phone', message.message);
         schedulePersist(live);
         return;
@@ -248,28 +251,22 @@ export async function createRoomServer(options: RoomServerOptions) {
       const before = `${room.phase}/${room.step}`;
       const t = now();
       const playerId = conn.playerId!;
+      if (room instanceof RuangSederhana) {
+        playSederhana(live, room, playerId, message, t);
+        changed(live, `${room.phase}/${room.step}` !== before);
+        return;
+      }
       switch (message.t) {
         case 'assign': room.assign(message.mode, newSeed(), t); break;
         case 'move': room.move(message.playerId, message.role, t); break;
         case 'kick':
           room.kick(message.playerId, t);
-          for (const other of live.conns) {
-            if (other.playerId === message.playerId) {
-              send(other.ws, { t: 'kicked' });
-              other.playerId = undefined;
-              other.ws.close(4000, 'kicked');
-            }
-          }
+          dismiss(live, message.playerId, 'kicked');
           break;
         case 'leave':
           room.leave(playerId, t);
           // The seat is gone, so a closing socket has nobody left to mark as disconnected.
-          for (const other of live.conns) {
-            if (other.playerId !== playerId) continue;
-            send(other.ws, { t: 'left' });
-            other.playerId = undefined;
-            other.ws.close(4000, 'left');
-          }
+          dismiss(live, playerId, 'left');
           break;
         case 'startBriefing': room.startBriefing(t); break;
         case 'next': room.next(t); break;
@@ -296,11 +293,40 @@ export async function createRoomServer(options: RoomServerOptions) {
     } catch (error) {
       if (!(error instanceof RoomError)) throw error;
       const live = conn.code ? rooms.get(conn.code) : undefined;
-      if (live) {
+      if (live?.room instanceof Room) {
         live.room.noteError(error.code);
         schedulePersist(live);
       }
       send(conn.ws, { t: 'error', code: error.code, message: error.message });
+    }
+  }
+
+  /** Tells every screen of a removed player why, and closes it. */
+  function dismiss(live: LiveRoom, playerId: string, reason: 'kicked' | 'left'): void {
+    for (const other of live.conns) {
+      if (other.playerId !== playerId) continue;
+      send(other.ws, { t: reason });
+      other.playerId = undefined;
+      other.ws.close(4000, reason);
+    }
+  }
+
+  /** Everything a client can do in Mode Sederhana; messages of the full game are refused. */
+  function playSederhana(live: LiveRoom, room: RuangSederhana, playerId: string, message: ClientMessage, t: number): void {
+    switch (message.t) {
+      case 'assign': room.assign(message.mode, newSeed(), t); break;
+      case 'move': room.move(message.playerId, message.role, t); break;
+      case 'kick': room.kick(message.playerId, t); dismiss(live, message.playerId, 'kicked'); break;
+      case 'leave': room.leave(playerId, t); dismiss(live, playerId, 'left'); break;
+      case 'startBriefing': room.mulaiAturan(t); break;
+      case 'mainLagi': room.mainLagi(t); break;
+      case 'next': room.next(t); break;
+      case 'pause': room.pause(t); break;
+      case 'resume-clock': room.resume(t); break;
+      case 'addTime': room.addTime(t); break;
+      case 'janji': room.janji(playerId, message.pilihan, t); break;
+      case 'pilih': room.pilih(playerId, message.pilihan, t); break;
+      default: throw new RoomError('fase-salah');
     }
   }
 
@@ -349,11 +375,14 @@ export async function createRoomServer(options: RoomServerOptions) {
   /** Sends each client its view, skipping clients whose view has not changed since the last one. */
   function broadcast(live: LiveRoom): void {
     const t = now();
+    const { room } = live;
     const cache = newViewCache();
+    const forHost = () => JSON.stringify(room instanceof Room ? hostView(room) : tampilanHost(room));
+    const forPlayer = (id: string) => JSON.stringify(room instanceof Room ? playerView(room, id, cache) : tampilanPemain(room, id));
     let host: string | undefined;
     for (const conn of live.conns) {
-      if (conn.kind === 'host') sendView(conn, 'host-state', t, (host ??= JSON.stringify(hostView(live.room))));
-      else if (conn.playerId) sendView(conn, 'player-state', t, JSON.stringify(playerView(live.room, conn.playerId, cache)));
+      if (conn.kind === 'host') sendView(conn, 'host-state', t, (host ??= forHost()));
+      else if (conn.playerId) sendView(conn, 'player-state', t, forPlayer(conn.playerId));
     }
   }
 
@@ -377,8 +406,10 @@ export async function createRoomServer(options: RoomServerOptions) {
   /** Writes the session report and posts it to the webhook at most once a minute (always on demand, then waiting for the post). */
   async function saveReport(live: LiveRoom, postNow: boolean): Promise<void> {
     const reports = options.reports;
-    if (!reports || live.room.phase === 'gabung') return; // nothing played yet
-    const report = sessionReport(live.room);
+    const { room } = live;
+    // Mode Sederhana keeps no telemetry, so it has nothing to report.
+    if (!reports || !(room instanceof Room) || room.phase === 'gabung') return; // nothing played yet
+    const report = sessionReport(room);
     try {
       await reports.store?.save(report);
     } catch (error) {
@@ -390,7 +421,7 @@ export async function createRoomServer(options: RoomServerOptions) {
     clearTimeout(live.postTimer);
     const post = async () => {
       live.lastPosted = now();
-      if (!(await postReport(reports.webhookUrl!, sessionReport(live.room)))) console.error(`[room ${live.room.code}] laporan sesi gagal dikirim ke webhook`);
+      if (!(await postReport(reports.webhookUrl!, sessionReport(room)))) console.error(`[room ${live.room.code}] laporan sesi gagal dikirim ke webhook`);
     };
     if (wait === 0) await post();
     else live.postTimer = setTimeout(() => void post(), wait);

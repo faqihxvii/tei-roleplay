@@ -105,7 +105,7 @@ onView(host, view => { if (view.phase !== 'selesai') hostViews.push(view); });
 const latest = new Map();
 const secrets = new Map();
 host.on('console', m => { if (m.type() === 'error') errors.push('host console: ' + m.text()); });
-await host.goto(BASE + '/host');
+await host.goto(BASE + '/host?versi=lengkap');
 await host.locator('input[name=mode]').nth(MODE === 'pemula' ? 0 : 1).check();
 // Pemula plays the newest crisis pack (the default), Lanjutan the Klasik one, so CI covers both.
 if (MODE === 'lanjutan') await host.getByLabel(/^Klasik/).check();

@@ -1,19 +1,23 @@
 import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { RoomSnapshot } from './room';
+import type { SnapshotSederhana } from './sederhana/ruang';
 
 // Snapshots let a room survive a server restart or a refreshed host laptop
 // (GDD, "Ketahanan koneksi"). The interface is small so a KV or Durable Object store can replace it.
 
+/** A saved room of either game. */
+export type AnySnapshot = RoomSnapshot | SnapshotSederhana;
+
 export interface SnapshotStore {
-  save(snapshot: RoomSnapshot): Promise<void>;
-  loadAll(): Promise<RoomSnapshot[]>;
+  save(snapshot: AnySnapshot): Promise<void>;
+  loadAll(): Promise<AnySnapshot[]>;
   remove(code: string): Promise<void>;
 }
 
 export class MemoryStore implements SnapshotStore {
-  readonly rooms = new Map<string, RoomSnapshot>();
-  async save(snapshot: RoomSnapshot) { this.rooms.set(snapshot.code, structuredClone(snapshot)); }
+  readonly rooms = new Map<string, AnySnapshot>();
+  async save(snapshot: AnySnapshot) { this.rooms.set(snapshot.code, structuredClone(snapshot)); }
   async loadAll() { return [...this.rooms.values()].map(s => structuredClone(s)); }
   async remove(code: string) { this.rooms.delete(code); }
 }
@@ -23,7 +27,7 @@ let writes = 0;
 export class FileStore implements SnapshotStore {
   constructor(private readonly dir: string) {}
 
-  async save(snapshot: RoomSnapshot): Promise<void> {
+  async save(snapshot: AnySnapshot): Promise<void> {
     await mkdir(this.dir, { recursive: true });
     const file = this.file(snapshot.code);
     // Write then rename, so a crash mid-write never leaves a half-written snapshot behind. Each write
@@ -33,17 +37,17 @@ export class FileStore implements SnapshotStore {
     await rename(tmp, file);
   }
 
-  async loadAll(): Promise<RoomSnapshot[]> {
+  async loadAll(): Promise<AnySnapshot[]> {
     let names: string[];
     try {
       names = await readdir(this.dir);
     } catch {
       return [];
     }
-    const snapshots: RoomSnapshot[] = [];
+    const snapshots: AnySnapshot[] = [];
     for (const name of names.filter(n => /^[A-Z]{4}\.json$/.test(n))) {
       try {
-        snapshots.push(JSON.parse(await readFile(path.join(this.dir, name), 'utf8')) as RoomSnapshot);
+        snapshots.push(JSON.parse(await readFile(path.join(this.dir, name), 'utf8')) as AnySnapshot);
       } catch {
         // A corrupt snapshot only loses that room; the others still load.
       }

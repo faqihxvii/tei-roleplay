@@ -8,6 +8,7 @@
  *              phone-year.css   the phone's year loop · phone-other.css  its screens around the game
  *              phone-pemula.css Mode Pemula's phone: the goal bar, choices, deals and results
  *              projector.css    the main screen, the console, the debrief and the printed paper
+ *              sederhana.css    Mode Sederhana on both surfaces, and the stage of its animated scenes
  *   utilities  Tailwind classes in the JSX, for layout and spacing between parts
  * Utilities win over components, so a component can always be placed and spaced in the JSX.
  */
@@ -22,5 +23,6 @@
 @import './phone-other.css';
 @import './phone-pemula.css';
 @import './projector.css';
+@import './sederhana.css';
 
 @source '../';

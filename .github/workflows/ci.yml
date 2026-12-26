@@ -54,6 +54,10 @@ jobs:
         env:
           TEI_BASE: http://127.0.0.1:8787
           TEI_MODE: lanjutan
+      - name: Mode Sederhana
+        run: node web/e2e/sederhana.mjs e2e-shots/sederhana
+        env:
+          TEI_BASE: http://127.0.0.1:8787
       - if: failure()
         uses: actions/upload-artifact@v4
         with:

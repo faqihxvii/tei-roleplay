@@ -2,12 +2,14 @@ import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import test from 'node:test';
 import type { ServerMessage } from '../src/protocol';
+import type { HostView, PlayerView } from '../src/views';
 import { createRoomServer } from '../src/server';
 import { MemoryStore } from '../src/store';
 
 // End to end over real sockets: a host and six phones join, get teams, and survive refreshes.
 
-type Msg = ServerMessage;
+/** These tests play the full game; test/sederhana.test.ts covers the simple one. */
+type Msg = Exclude<ServerMessage, { t: 'host-state' | 'player-state' }> | { t: 'host-state'; view: HostView } | { t: 'player-state'; view: PlayerView };
 
 class Client {
   private queue: Msg[] = [];

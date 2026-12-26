@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState, type DragEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { LATEST_PACK, PACK_CHOICES } from '../../engine/src/content/packList';
-import { ROLE_LABEL } from '../../engine/src/content/roles';
-import { ROLES, type Role } from '../../engine/src/types';
+import { ROLES } from '../../engine/src/types';
 import type { ClientMessage, ServerMessage } from '../../room/src/protocol';
-import type { HostView, PlayerSummary } from '../../room/src/views';
+import type { HostSederhana as SederhanaView } from '../../room/src/sederhana/tampilan';
+import type { HostView } from '../../room/src/views';
 import { useHostAudio } from './audio/useHostAudio';
 import { AvControls, Console, useConsoleToggle } from './Console';
 import { DebriefScreen } from './Debrief';
@@ -11,12 +11,15 @@ import { QuizCount } from './QuizResults';
 import { Portrait, usePreloadedPhotos } from './art';
 import { Diorama } from './Diorama';
 import { ReactionLayer, useReactionLayer } from './Reactions';
-import { Board, BoardLegend, roleProps, StepAnnouncer, TeiLogo } from './shared';
+import { Board, BoardLegend, StepAnnouncer, TeiLogo } from './shared';
 import { phaseOf, whereLabel } from './text';
 import { EdisiKhusus } from './EdisiKhusus';
 import { briefingLines } from './hostText';
 import { GuessScreen, TopBar, YearScreen } from './MainScreens';
 import { PemulaYear } from './PemulaYear';
+import { JoinPanel, Teams } from './lobi';
+import { Adegan } from './sederhana/Adegan';
+import { fase, HostSederhana } from './sederhana/HostSederhana';
 import { storage, useClockOffset, useRoomSocket } from './socket';
 
 // The projected main screen. Before the game it doubles as the team console (room code, QR,
@@ -45,21 +48,36 @@ function HostApp() {
   return <HostRoom code={code} token={token} onLost={() => { storage.remove(hostKey(code)); history.replaceState(null, '', '/host'); setCode(''); }} />;
 }
 
-function CreateRoom({ onCreated }: { onCreated: (code: string, hostToken: string) => void }) {
-  const [mode, setMode] = useState<'pemula' | 'lanjutan'>('pemula');
-  const [crisisPack, setCrisisPack] = useState(LATEST_PACK);
-  const [oknum, setOknum] = useState(false);
-  const [santai, setSantai] = useState(false);
-  const [latihan, setLatihan] = useState(true);
-  const [kuis, setKuis] = useState(false);
+/** The simple game first; the full one stays a link away (`?versi=lengkap`) until this one has proven itself. */
+function CreateRoom(props: { onCreated: (code: string, hostToken: string) => void }) {
+  return new URLSearchParams(location.search).get('versi') === 'lengkap' ? <CreateLengkap {...props} /> : <CreateSederhana {...props} />;
+}
+
+function CreateSederhana({ onCreated }: { onCreated: (code: string, hostToken: string) => void }) {
+  const { busy, error, create } = useCreate(onCreated);
+  return (
+    <main className="host create" data-phase="muda">
+      <div className="create-intro">
+        <TeiLogo />
+        <h1 className="chapter-question">Bantu negara, atau ambil untung?</h1>
+        <p className="chapter-hint">Lima tim, lima krisis, sekitar 20 menit. Kumpulkan 2 koin sebelum nyawa negara habis.</p>
+        {error && <p className="text-danger font-bold" role="alert">{error}</p>}
+        <button type="button" className="btn primary big" onClick={() => create({ mode: 'sederhana' })} disabled={busy}>{busy ? 'Membuka…' : 'Buka ruangan'}</button>
+        <a href="/host?versi=lengkap">Buka versi lengkap (lama)</a>
+      </div>
+      <Adegan id="tujuan" />
+    </main>
+  );
+}
+
+function useCreate(onCreated: (code: string, hostToken: string) => void) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  const create = async () => {
+  const create = async (options: object) => {
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch('/api/rooms', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ mode, crisisPack, oknum, latihan, kuis, tempo: santai ? 'santai' : 'normal' }) });
+      const res = await fetch('/api/rooms', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(options) });
       const body = (await res.json()) as { code?: string; hostToken?: string; message?: string };
       if (!res.ok || !body.code || !body.hostToken) throw new Error(body.message ?? 'Ruangan gagal dibuat.');
       onCreated(body.code, body.hostToken);
@@ -68,6 +86,17 @@ function CreateRoom({ onCreated }: { onCreated: (code: string, hostToken: string
       setBusy(false);
     }
   };
+  return { busy, error, create };
+}
+
+function CreateLengkap({ onCreated }: { onCreated: (code: string, hostToken: string) => void }) {
+  const [mode, setMode] = useState<'pemula' | 'lanjutan'>('pemula');
+  const [crisisPack, setCrisisPack] = useState(LATEST_PACK);
+  const [oknum, setOknum] = useState(false);
+  const [santai, setSantai] = useState(false);
+  const [latihan, setLatihan] = useState(true);
+  const [kuis, setKuis] = useState(false);
+  const { busy, error, create } = useCreate(onCreated);
 
   return (
     <main className="host create" data-phase="muda">
@@ -79,7 +108,7 @@ function CreateRoom({ onCreated }: { onCreated: (code: string, hostToken: string
           {ROLES.map(role => <Portrait key={role} role={role} className="cast-face" />)}
         </div>
         {error && <p className="text-danger font-bold" role="alert">{error}</p>}
-        <button className="btn primary big" onClick={create} disabled={busy}>{busy ? 'Membuka…' : 'Buka ruangan'}</button>
+        <button className="btn primary big" onClick={() => create({ mode, crisisPack, oknum, latihan, kuis, tempo: santai ? 'santai' : 'normal' })} disabled={busy}>{busy ? 'Membuka…' : 'Buka ruangan'}</button>
       </div>
       <div className="create-options">
         <fieldset>
@@ -133,7 +162,9 @@ function CreateRoom({ onCreated }: { onCreated: (code: string, hostToken: string
 }
 
 function HostRoom({ code, token, onLost }: { code: string; token: string; onLost: () => void }) {
-  const [view, setView] = useState<HostView | null>(null);
+  const [anyView, setView] = useState<HostView | SederhanaView | null>(null);
+  const sederhana = anyView && 'jenis' in anyView ? anyView : null;
+  const view = anyView && !('jenis' in anyView) ? anyView : null;
   const [notice, setNotice] = useState<string | null>(null);
   const clock = useClockOffset();
   const [consoleOpen, setConsoleOpen] = useConsoleToggle();
@@ -155,8 +186,8 @@ function HostRoom({ code, token, onLost }: { code: string; token: string; onLost
   // "Lanjut" would skip a whole step. One press per step; after 3 seconds without an answer, try again.
   const moved = useRef({ from: '', at: 0 });
   const send = (message: ClientMessage) => {
-    if (message.t === 'next' && view) {
-      const from = [view.phase, view.practice, view.year, view.step].join('/');
+    if (message.t === 'next' && (view || sederhana)) {
+      const from = view ? [view.phase, view.practice, view.year, view.step].join('/') : [sederhana!.phase, sederhana!.tahun, sederhana!.step].join('/');
       if (moved.current.from === from && Date.now() - moved.current.at < 3000) return;
       moved.current = { from, at: Date.now() };
     }
@@ -172,6 +203,16 @@ function HostRoom({ code, token, onLost }: { code: string; token: string; onLost
     return () => clearTimeout(id);
   }, [notice]);
 
+  if (sederhana) {
+    return (
+      <main className="host sederhana" data-phase={fase(sederhana)}>
+        {status !== 'terhubung' && <p className="banner" role="status">Koneksi server putus. Menyambung ulang…</p>}
+        {notice && <p className="banner warn" role="alert">{notice}</p>}
+        <ReactionLayer floating={reactions.floating} counts={reactions.counts} />
+        <HostSederhana view={sederhana} now={clock.now} send={send} />
+      </main>
+    );
+  }
   if (!view) return <main className="host items-center justify-center" data-phase="muda"><p className="chapter-hint">Menghubungkan ke ruangan {code}…</p></main>;
   if (printing) return <EdisiKhusus view={view} />;
 
@@ -193,32 +234,6 @@ function HostRoom({ code, token, onLost }: { code: string; token: string; onLost
       )}
       <Console view={view} send={send} open={consoleOpen} onOpenChange={setConsoleOpen} />
     </main>
-  );
-}
-
-function JoinPanel({ code }: { code: string }) {
-  const url = `${location.origin}/?r=${code}`;
-  const [svg, setSvg] = useState('');
-  useEffect(() => {
-    let live = true;
-    void import('qrcode').then(QR => QR.toString(url, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#1a1a1a', light: '#ffffff' } }))
-      .then(markup => { if (live) setSvg(markup); });
-    return () => { live = false; };
-  }, [url]);
-  const localOnly = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
-
-  return (
-    <section className="join-panel">
-      <div className="qr" role="img" aria-label={`Kode QR menuju ${url}`} dangerouslySetInnerHTML={{ __html: svg }} />
-      <div className="join-words">
-        <h1>Pindai untuk masuk</h1>
-        <p>atau buka <strong className="join-url">{location.host}</strong> dan ketik kode</p>
-        <p className="room-code" aria-label={`Kode ruangan ${code.split('').join(' ')}`}>{code}</p>
-        {localOnly && (
-          <p className="text-xs text-danger">Halaman ini dibuka lewat localhost, jadi HP tidak bisa menjangkaunya. Buka lewat alamat jaringan laptop (mis. http://192.168.1.10:5173/host).</p>
-        )}
-      </div>
-    </section>
   );
 }
 
@@ -299,97 +314,5 @@ function Briefing({ view, send }: { view: HostView; send: (m: ClientMessage) => 
         </section>
       )}
     </>
-  );
-}
-
-function Teams({ view, editable = false, send }: { view: HostView; editable?: boolean; send?: (m: ClientMessage) => void }) {
-  const [dragOver, setDragOver] = useState<Role | 'none' | null>(null);
-  const dragged = useRef<string | null>(null);
-  const columns: (Role | null)[] = editable ? [null, ...ROLES] : [...ROLES];
-
-  const drop = (role: Role | null) => (event: DragEvent) => {
-    event.preventDefault();
-    setDragOver(null);
-    const id = dragged.current ?? event.dataTransfer.getData('text/plain');
-    if (id) send?.({ t: 'move', playerId: id, role });
-    dragged.current = null;
-  };
-
-  return (
-    <section className="teams" aria-label="Tim">
-      {columns.map(role => {
-        const members = view.players.filter(p => p.role === role);
-        // Players without a team stand in one wide row above the five.
-        if (role === null && !members.length) return null;
-        const key = role ?? 'none';
-        const isJubir = (p: PlayerSummary) => !!role && view.spokespeople[role] === p.id;
-        return (
-          <div
-            key={key}
-            className={`team${role ? ' role-card' : ' none'}${dragOver === key ? ' drag-over' : ''}`}
-            {...(role ? roleProps(role) : {})}
-            onDragOver={editable ? e => { e.preventDefault(); setDragOver(key); } : undefined}
-            onDragLeave={editable ? () => setDragOver(null) : undefined}
-            onDrop={editable ? drop(role) : undefined}
-          >
-            <div className="team-head">
-              {role && <Portrait role={role} className="team-portrait" />}
-              <h2>{role ? ROLE_LABEL[role] : 'Belum dapat tim'}</h2>
-              <span className="team-count">{members.length}<span className="sr-only"> pemain</span></span>
-            </div>
-            {role && view.offlineRoles.includes(role) && <p className="text-xs text-muted">Tanpa HP, dimainkan fasilitator</p>}
-            {editable && send ? (
-              <ul className="chips">
-                {members.map(p => <PlayerChip key={p.id} player={p} send={send} onDragStart={() => { dragged.current = p.id; }} />)}
-              </ul>
-            ) : (
-              <ul className="team-names">
-                {[...members].sort((a, b) => Number(isJubir(b)) - Number(isJubir(a))).map(p => (
-                  <li key={p.id} className={p.connected ? '' : 'offline'}>
-                    {p.nickname}{isJubir(p) && <span className="tag">Jubir</span>}{!p.connected && <span className="sr-only"> (terputus)</span>}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        );
-      })}
-    </section>
-  );
-}
-
-/** A player in the lobby: drag the name, or use the two small controls beside it. */
-function PlayerChip({ player, send, onDragStart }: { player: PlayerSummary; send: (m: ClientMessage) => void; onDragStart: () => void }) {
-  return (
-    <li
-      className={`chip${player.connected ? '' : ' offline'}`}
-      draggable
-      onDragStart={e => { e.dataTransfer.setData('text/plain', player.id); onDragStart(); }}
-    >
-      <span className="dot" aria-hidden="true" />
-      <span className="name" title={player.nickname}>{player.nickname}</span>
-            {!player.connected && <span className="sr-only">(terputus)</span>}
-      <span className="controls">
-        {/* The native menu lies invisibly over its sign, so a name and its controls fit on one line. */}
-        <span className="chip-move">
-          <span aria-hidden="true">⇄</span>
-          <select
-            aria-label={`Pindahkan ${player.nickname}`}
-            value={player.role ?? ''}
-            onChange={e => send({ t: 'move', playerId: player.id, role: (e.target.value || null) as Role | null })}
-          >
-            <option value="">Tanpa tim</option>
-            {ROLES.map(r => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
-          </select>
-        </span>
-        <button
-          className="chip-kick"
-          aria-label={`Keluarkan ${player.nickname}`}
-          onClick={() => { if (confirm(`Keluarkan ${player.nickname} dari ruangan?`)) send({ t: 'kick', playerId: player.id }); }}
-        >
-          ×
-        </button>
-      </span>
-    </li>
   );
 }
