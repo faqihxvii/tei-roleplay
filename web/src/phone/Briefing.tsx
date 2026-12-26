@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ROLE_BRIEF } from '../../../engine/src/content/briefs';
 import type { PlayerView } from '../../../room/src/views';
 import { Glossed } from '../Glossary';
+import { isOknum } from '../promises';
 import { FaceCard, RoleMark } from '../shared';
 import { HowToPlay } from './HowToPlay';
 import { MissionCard } from './Mission';
@@ -17,6 +18,12 @@ export function BriefingScreen(props: { view: PlayerView; onQuiz?: () => void })
 /** Pemula: how to win and the secret mission, on one screen. Everything else is told when it first matters. */
 function PemulaBriefing({ view, onQuiz }: { view: PlayerView; onQuiz?: () => void }) {
   const { agenda, bonus } = view.points;
+  const scoring = isOknum(view)
+    ? [<>Poinmu hanya dari misi: <strong>+{agenda}</strong> kalau negara runtuh dan timmu tidak ketahuan.</>, <>Negara bertahan: timmu <strong>0</strong>.</>]
+    : [
+        <>Poin dari dua hal: misi tercapai <strong>+{agenda}</strong>, negara bertahan <strong>+{bonus.bertahan}</strong> atau sejahtera <strong>+{bonus.sejahtera}</strong>.</>,
+        <>Negara runtuh: {view.options.oknum ? 'timmu' : 'semua tim'} <strong>0</strong>.</>,
+      ];
   return (
     <Screen
       title={`Kamu tim ${view.team!.label}`}
@@ -30,8 +37,7 @@ function PemulaBriefing({ view, onQuiz }: { view: PlayerView; onQuiz?: () => voi
       <ol className="card how-to">
         {[
           'Tiap tahun ada krisis. Tim memilih satu tindakan, Jubir (juru bicara) mengesahkannya.',
-          <>Poin dari dua hal: misi tercapai <strong>+{agenda}</strong>, negara bertahan <strong>+{bonus.bertahan}</strong> atau sejahtera <strong>+{bonus.sejahtera}</strong>.</>,
-          <>Negara runtuh: semua tim <strong>0</strong>.</>,
+          ...scoring,
         ].map((text, i) => <li key={i}><span className="slot" aria-hidden="true">{i + 1}</span><p>{text}</p></li>)}
       </ol>
       {view.team!.agenda && <MissionCard agenda={view.team!.agenda} points={agenda} />}

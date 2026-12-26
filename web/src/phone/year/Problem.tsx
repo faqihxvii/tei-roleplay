@@ -15,7 +15,7 @@ import { MissionProgress } from '../Mission';
 export function ProblemCard({ view, slim = false, big = false, title = false }: { view: PlayerView; slim?: boolean; big?: boolean; title?: boolean }) {
   const crisis = view.crisis!;
   const photo = useArt().foto[crisis.id];
-  const { stats: danger, warn } = alarms(view.stats!);
+  const { stats: danger, warn } = alarms(view.stats!, view.crisis!.nanti.tahunLalu);
   const shown = INDICATORS.filter((stat: Indicator) => view.stats![stat] !== crisis.statsBefore[stat] || danger.includes(stat));
   // Taught once, in the first year that counts, next to the first meters a team reads.
   const teach = view.year === 1 && !big;

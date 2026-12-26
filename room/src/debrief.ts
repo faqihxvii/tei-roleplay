@@ -4,7 +4,7 @@ import { crisisProblem } from '../../engine/src/content/problems';
 import { missionText } from '../../engine/src/content/missions';
 import { getCard } from '../../engine/src/content/policies';
 import { ROLE_LABEL } from '../../engine/src/content/roles';
-import { INITIAL_STATS, isPemula } from '../../engine/src/game';
+import { INITIAL_STATS, isPemula, RULES } from '../../engine/src/game';
 import { pactTermText } from '../../engine/src/pacts';
 import { INDICATORS, ROLES, type Delta, type GameState, type Indicator, type Role, type Stats, type YearLog } from '../../engine/src/types';
 import { SUAP } from './content/suap';
@@ -315,14 +315,14 @@ export function debriefView(s: RoomSnapshot, tally: Record<Role, { kept: number;
         prompts: [
           `Ceritakan ${['', 'satu', 'dua', 'tiga', 'empat', 'lima'][game.log.length]} tahun ini dalam satu kalimat, seperti headline koran.`,
           top ? `Titik balik terbesar: ${top.label}. Apa yang kalian rasakan saat itu?` : 'Indikator mana yang paling banyak berubah?',
-          brokenPromises ? `Ada ${brokenPromises} janji yang dilanggar. Bagaimana rasanya dikhianati, atau mengkhianati?` : `${pemula ? 'Janji' : 'Kesepakatan'} mana yang paling penting, dan mengapa ditepati?`,
+          brokenPromises ? `Ada ${brokenPromises} janji yang dilanggar. Bagaimana rasanya dikhianati, atau mengkhianati?` : s.pacts.some(p => p.status === 'disepakati') ? `${pemula ? 'Janji' : 'Kesepakatan'} mana yang paling penting, dan mengapa ditepati?` : 'Kerja sama apa yang seharusnya terjadi, tetapi tidak?',
         ],
       },
       {
         title: 'Mengapa terjadi?',
         prompts: [
           focus ? `Telusuri ${STAT_NAME[focus.stat]} di tahun ${focus.year}: keputusan tim mana yang paling berpengaruh?` : 'Keputusan tim mana yang paling berpengaruh?',
-          hasDelayed ? `${pemula ? 'Hasil tahun depan' : 'Efek tertunda'} mana yang paling mengejutkan? Mengapa mudah dilupakan saat memutuskan?` : 'Mengapa tidak ada tim yang memakai kebijakan berefek jangka panjang?',
+          hasDelayed ? `${pemula ? 'Hasil tahun depan' : 'Efek tertunda'} mana yang paling mengejutkan? Mengapa mudah dilupakan saat memutuskan?` : pemula && game.log.length <= RULES.pemulaBertahap.efekTertunda ? 'Pilihan mana yang akibatnya paling mengejutkan?' : 'Mengapa tidak ada tim yang memakai kebijakan berefek jangka panjang?',
           `Apakah ${pemula ? 'misi' : 'agenda'} rahasia mendorong timmu melawan kepentingan negara? Kapan?`,
         ],
       },

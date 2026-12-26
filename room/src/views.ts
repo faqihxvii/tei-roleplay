@@ -328,16 +328,18 @@ function cardView(game: GameState, role: Role, id: string): CardView {
   };
 }
 
+const dueEffects = (game: GameState) => addUp(...game.pipeline.filter(e => e.dueYear === game.year).map(e => e.effects));
+
 /**
  * What still lands at this year's end whatever the teams choose: the crisis's own rule, and choices of
  * earlier years. Both are public, and only the country's meters are told.
  */
-function comingEffects(game: GameState): { krisis: EffectView[]; tahunLalu: EffectView[] } {
+export function comingEffects(game: GameState): { krisis: EffectView[]; tahunLalu: EffectView[] } {
   const { modifier } = getCrisis(game.crisisId);
   const country = (effects: Effects) => effectViews(effects).filter(e => isIndicator(e.stat));
   return {
     krisis: modifier.kind === 'endOfYear' ? country(modifier.effects) : [],
-    tahunLalu: country(addUp(...game.pipeline.filter(e => e.dueYear === game.year).map(e => e.effects))),
+    tahunLalu: country(dueEffects(game)),
   };
 }
 
@@ -771,10 +773,17 @@ function missionPreviews(game: GameState, role: Role): Record<string, MissionMov
   return Object.fromEntries(game.hands[role].map(id => {
     const card = getCard(id);
     const effects = cardEffects(game, card).now;
+    const { modifier } = getCrisis(game.crisisId);
     const moves = (all: Effects, counters: GameState['counters']) => {
-      const stats = { ...game.stats };
-      applyDeltas(stats, (Object.entries(all) as [Stat, number][]).map(([stat, amount]) => ({ stat, amount, cause: id })));
-      return missionMoves(now, mission.goals(stats, counters));
+      const goalsAfter = (...rounds: Effects[]) => {
+        const stats = { ...game.stats };
+        for (const round of rounds) applyDeltas(stats, (Object.entries(round) as [Stat, number][]).map(([stat, amount]) => ({ stat, amount, cause: id })));
+        return mission.goals(stats, counters);
+      };
+      const own = goalsAfter(all);
+      // A mission checked at year end is won or lost with what lands by itself, so that decides it when it differs.
+      const landed = goalsAfter(addUp(all, dueEffects(game)), modifier.kind === 'endOfYear' ? modifier.effects : {});
+      return missionMoves(now, own.map((goal, i) => (goal.everyYear && goal.gap > 0 !== landed[i]!.gap > 0 ? landed[i]! : goal)));
     };
     const played = countCard(game.counters, card, 1);
     if (!isBribe(card)) return [id, moves(effects, played)];

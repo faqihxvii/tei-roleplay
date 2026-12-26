@@ -17,8 +17,8 @@ export const METER_NAME: Record<Indicator, string> = {
 };
 
 /** How to read the meters: on the phone beside "Negara 6/10", and on the projector. */
-export const METER_HINT = 'Makin hijau, angka negara naik.';
-export const METER_KEY = 'Makin hijau, makin sejahtera. Mentok merah, negara runtuh.';
+export const METER_HINT = 'Makin hijau, angka negara naik (kecuali kas).';
+export const METER_KEY = 'Makin hijau, makin aman. Mentok merah, negara runtuh (kecuali lapangan kerja).';
 
 /** Whose private number each one is, and what that team calls it. */
 export const PRIVATE_NAME: Record<Exclude<Stat, Indicator>, { owner: Role; own: string; other: string }> = {
@@ -84,9 +84,9 @@ const endWord = (stat: Indicator) => (ZONES[stat].worseWhen === 'tinggi' ? 'ment
 /** One bad choice, or one bad year, from the end. */
 const NEAR_END = 2;
 
-/** The meters a team must not lose sight of while choosing: in danger, or about to be pushed there. */
-export function alarms(stats: Record<Indicator, number>): { stats: Indicator[]; warn: Partial<Record<Indicator, string>> } {
-  const pushes = unrestPushes(stats);
+/** The meters a team must not lose sight of while choosing: in danger, or about to be pushed there. `tahunLalu` lands before the unrest is read. */
+export function alarms(stats: Record<Indicator, number>, tahunLalu: readonly Change[] = []): { stats: Indicator[]; warn: Partial<Record<Indicator, string>> } {
+  const pushes = unrestPushes(previewStats(stats, tahunLalu));
   const warn: Partial<Record<Indicator, string>> = {};
   for (const stat of INDICATORS) {
     const { collapse } = ZONES[stat];
@@ -119,9 +119,10 @@ export function meterText(stat: Indicator, from: number, to: number, preview = f
   return `${way}, ${good && after === statusOf(stat, from).level ? 'masih ' : ''}${level}`;
 }
 
-/** The board if only these changes happened, kept on the 0–10 scale. */
+/** The board if only these changes happened: added up first, then kept on the 0–10 scale, as in game.ts. */
 export function previewStats<S extends Record<Indicator, number>>(stats: S, changes: readonly Change[]): S {
   const out: Record<Indicator, number> = { ...stats };
-  for (const { stat, amount } of changes) if (isPublic(stat)) out[stat] = Math.min(10, Math.max(0, out[stat] + amount));
+  for (const { stat, amount } of changes) if (isPublic(stat)) out[stat] += amount;
+  for (const stat of INDICATORS) out[stat] = Math.min(10, Math.max(0, out[stat]));
   return { ...stats, ...out };
 }

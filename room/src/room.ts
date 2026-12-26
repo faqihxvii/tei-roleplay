@@ -332,6 +332,7 @@ export class Room {
     this.requirePhase('gabung');
     this.player(playerId);
     this.s.players = this.s.players.filter(p => p.id !== playerId);
+    delete this.s.quiz[playerId];
     this.touch(now);
   }
 

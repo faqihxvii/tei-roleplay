@@ -114,7 +114,9 @@ test('latecomers join the smallest team and take it off facilitator control', ()
 test('a player can give the seat back while the room gathers, not later', () => {
   const room = roomWith(['A', 'B']);
   const [a, b] = room.state.players;
+  room.state.quiz[a!.id] = {} as never;
   room.leave(a!.id, T0);
+  assert.equal(room.state.quiz[a!.id], undefined);
   assert.deepEqual(room.state.players.map(p => p.id), [b!.id]);
   room.startBriefing(T0);
   assert.throws(() => room.leave(b!.id, T0), (e: RoomError) => e.code === 'fase-salah');

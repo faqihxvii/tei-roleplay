@@ -129,7 +129,7 @@ const BY_CRISIS: Record<string, Record<TeamCode, Row>> = {
     Msy: ['Belajar hitung bunga', 'Laporkan pinjol ilegal', 'Bayar utang pakai utang'],
   },
   phkmassal: {
-    Pem: ['Beri korban bantuan tunai', 'Bangun kawasan pabrik', 'Buka pelatihan online'],
+    Pem: ['Beri korban bantuan tunai', 'Undang pabrik baru', 'Buka pelatihan online'],
     Bsn: ['Turunkan bunga', 'Beri pabrik kredit murah', 'Tekan kenaikan harga'],
     Ush: ['Kurangi jam kerja', 'Beli mesin baru', 'Pindahkan pabrik'],
     Brh: ['Tuntut pesangon penuh', 'Minta pelatihan kerja', 'Duduki pabrik'],

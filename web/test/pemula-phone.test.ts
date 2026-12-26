@@ -2,10 +2,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { INITIAL_STATS } from '../../engine/src/game';
+import { getCard } from '../../engine/src/content/policies';
+import { cardEffects, createGame, INITIAL_STATS, resolveYear } from '../../engine/src/game';
 import { SCORE } from '../../engine/src/scoring';
+import { ROLES, type Decision, type Indicator, type Role, type YearDecisions } from '../../engine/src/types';
 import { neutralDecision } from '../../room/src/room';
-import type { PactView, PlayerView, ResultsView } from '../../room/src/views';
+import { comingEffects, type PactView, type PlayerView, type ResultsView } from '../../room/src/views';
 import { GoalPoints } from '../src/phone/GoalBar';
 import { MissionRows } from '../src/phone/Mission';
 import { scoreLines } from '../src/phone/Results';
@@ -29,15 +31,43 @@ test('every meter in danger is on the problem card, with a warning when it is cl
   assert.equal(pushed.warn.keresahan, 'Akhir tahun naik 2 karena harga tinggi dan pengangguran.');
   assert.equal(alarms({ ...calm, keresahan: 8 }).warn.keresahan, 'Keresahan hampir mentok.');
   assert.equal(alarms({ ...calm, harga: 6, keresahan: 8 }).warn.keresahan, 'Hampir mentok! Akhir tahun naik 1 karena harga tinggi.');
+  assert.equal(alarms({ ...calm, harga: 6 }, [{ stat: 'harga', amount: -1 }]).warn.keresahan, undefined);
   assert.equal(alarms({ ...calm, harga: 6, keresahan: 5 }).warn.keresahan, 'Akhir tahun naik 1 karena harga tinggi.');
 });
 
 const none = { krisis: [], tahunLalu: [] };
 
+test('the warning agrees with the engine: a choice alone ends the country exactly when the phone says it may', () => {
+  const only = (role?: Role, cardId?: string) => Object.fromEntries(ROLES.map(r => [r, { ...neutralDecision(r), cardId: r === role ? cardId! : null } as Decision])) as YearDecisions;
+  const isBribe = (id: string) => getCard(id).tags.includes('lobi');
+  let warned = 0;
+  for (const crisisPack of ['2026-10', 'klasik']) for (let seed = 1; seed <= 150; seed++) {
+    let game = createGame({ seed, mode: 'pemula', crisisPack });
+    while (!game.ended) {
+      const nanti = comingEffects(game);
+      const picks = only();
+      ROLES.forEach((role, i) => {
+        const open = game.hands[role].filter(id => !isBribe(id));
+        picks[role].cardId = open[(seed * 7 + i * 3 + game.year) % open.length]!;
+        for (const id of open) {
+          const changes = Object.entries(cardEffects(game, getCard(id)).now).map(([stat, amount]) => ({ stat: stat as Indicator, amount: amount! }));
+          const fell = resolveYear(game, only(role, id)).collapses.length > 0;
+          assert.equal(ruins(game.stats, changes, nanti).length > 0, fell, `${crisisPack}, seed ${seed}, year ${game.year}, ${id}`);
+          warned += Number(fell);
+        }
+      });
+      game = resolveYear(game, picks);
+    }
+  }
+  assert.ok(warned > 50);
+});
+
 test('a choice warns of ruin with the rule of the crisis, last year\'s results and the unrest that comes by itself', () => {
   assert.deepEqual(ruins({ ...calm, kas: 2 }, [{ stat: 'kas', amount: -1 }], none), []);
   assert.deepEqual(ruins({ ...calm, kas: 2 }, [{ stat: 'kas', amount: -1 }], { ...none, krisis: [{ stat: 'kas', amount: -1 }] }), ['kas']);
   assert.deepEqual(ruins({ ...calm, kas: 1 }, [{ stat: 'kas', amount: -1 }], { ...none, tahunLalu: [{ stat: 'kas', amount: 1 }] }), []);
+  // Added up before the scale stops it, as the engine does: 1 − 4 + 1 is still empty.
+  assert.deepEqual(ruins({ ...calm, kas: 1 }, [{ stat: 'kas', amount: -4 }], { ...none, tahunLalu: [{ stat: 'kas', amount: 1 }] }), ['kas']);
   assert.deepEqual(ruins({ ...calm, harga: 5, keresahan: 9 }, [{ stat: 'harga', amount: 1 }], none), ['keresahan']);
 });
 

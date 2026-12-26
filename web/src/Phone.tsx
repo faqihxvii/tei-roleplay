@@ -64,6 +64,11 @@ export function Phone() {
         setView(message.view);
         break;
       }
+      case 'left':
+        if (sessionRef.current) storage.remove(tokenKey(sessionRef.current.code));
+        setSession(null);
+        setView(null);
+        break;
       case 'kicked':
         if (sessionRef.current) storage.remove(tokenKey(sessionRef.current.code));
         setKicked(true);
@@ -83,13 +88,8 @@ export function Phone() {
 
   const { status, send } = useRoomSocket(hello, onMessage, !!session && !kicked);
 
-  /** Gives the seat back and returns this phone to the form. */
-  const leave = () => {
-    send({ t: 'leave' });
-    if (session) storage.remove(tokenKey(session.code));
-    setSession(null);
-    setView(null);
-  };
+  /** Gives the seat back. The form returns once the server says `left`, so no empty seat stays behind. */
+  const leave = status === 'terhubung' ? () => send({ t: 'leave' }) : null;
 
   useEffect(() => {
     if (!notice) return;
@@ -138,7 +138,7 @@ export function Phone() {
   );
 }
 
-function CurrentScreen({ view, send, now, onLeave }: { view: PlayerView; send: Send; now: () => number; onLeave: () => void }) {
+function CurrentScreen({ view, send, now, onLeave }: { view: PlayerView; send: Send; now: () => number; onLeave: (() => void) | null }) {
   // The pre quiz runs from the waiting room into the briefing, so it is held here, above both.
   const [inQuiz, setInQuiz] = useState(false);
   const quiz = view.myQuiz?.open === 'pra' ? view.myQuiz : null;

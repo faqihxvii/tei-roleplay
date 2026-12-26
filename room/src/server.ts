@@ -266,7 +266,7 @@ export async function createRoomServer(options: RoomServerOptions) {
           // The seat is gone, so a closing socket has nobody left to mark as disconnected.
           for (const other of live.conns) {
             if (other.playerId !== playerId) continue;
-            if (other !== conn) send(other.ws, { t: 'kicked' });
+            send(other.ws, { t: 'left' });
             other.playerId = undefined;
             other.ws.close(4000, 'left');
           }

@@ -55,6 +55,8 @@ export type ServerMessage =
   | { t: 'player-state'; now: number; view: PlayerView }
   | { t: 'error'; code: RoomErrorCode | 'ruangan-tidak-ada' | 'pesan-salah' | 'terlalu-cepat' | 'bukan-host'; message: string }
   | { t: 'kicked' }
+  // the seat this phone gave back is free
+  | { t: 'left' }
   | { t: 'reaction'; kind: ReactionKind; role: Role | null };
 
 export const HOST_ONLY = new Set<ClientMessage['t']>([

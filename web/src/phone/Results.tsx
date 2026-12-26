@@ -106,7 +106,7 @@ function PlainScore({ view }: { view: PlayerView }) {
         <p className="score-total"><span>Total</span><strong><AnimatedNumber value={mine.score} /></strong></p>
       </FaceCard>
       {view.debrief?.titles.filter(t => t.role === role).map(t => (
-        <p key={t.title} className="callout"><strong>{t.title}</strong>{collapsed && ', tanpa poin'}<br />{t.reason}</p>
+        <p key={t.title} className="callout"><strong>{t.title}</strong>{collapsed && !mine.score && ', tanpa poin'}<br />{t.reason}</p>
       ))}
     </Screen>
   );

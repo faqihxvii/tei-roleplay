@@ -267,9 +267,9 @@ export const HEADLINES: Record<HeadlineTag, string[]> = {
     'Video Lima Belas Detik Mengalahkan Laporan Seratus Halaman',
   ],
   investasi: [
-    'Pabrik Baru Dibangun; Lowongannya Dijanjikan Tahun Depan, Spanduknya Dipasang Hari Ini',
+    'Pabrik Baru Dibangun; Lowongannya Masih Dijanjikan, Spanduknya Dipasang Hari Ini',
     'Investasi Masuk: Peletakan Batu Pertama Meriah, Batu Kedua Masih Mencari Sponsor',
-    'Modal Ditanam Hari Ini, Panen Tahun Depan, Syarat Pelamar: Pengalaman Sepuluh Tahun',
+    'Modal Ditanam, Lowongan Dibuka, Syarat Pelamar: Pengalaman Sepuluh Tahun',
     'Pengusaha Memilih Bangun Pabrik daripada Beli Kapal Pesiar; Ekonom Terharu Sampai Menangis',
     'Spanduk "Segera Dibuka" Sudah Lebih Tua dari Karyawan Pertamanya',
     'Mesin Canggih Datang; Pekerja Berdoa Mesinnya Masih Butuh Seseorang untuk Menyalakan',
@@ -277,9 +277,9 @@ export const HEADLINES: Record<HeadlineTag, string[]> = {
     'Proyek Pabrik Disetujui; Warga Sekitar Kebagian Debu Lebih Dulu daripada Lowongan',
   ],
   infrastruktur: [
-    'Proyek Jalan Dimulai; Macetnya Hadir Lebih Dulu, Jalannya Menyusul Tahun Depan',
+    'Proyek Jalan Dimulai; Macetnya Hadir Lebih Dulu, Jalannya Menyusul Belakangan',
     'Pita Digunting Meriah, Jembatan Belum Tersambung ke Seberang',
-    'Jalan Tol Baru: Manfaatnya Datang Tahun Depan, Tagihannya Datang Kemarin',
+    'Jalan Tol Baru: Manfaatnya Datang Pelan-pelan, Tagihannya Datang Kemarin',
     'Proyek Mercusuar Diresmikan dengan Pita Paling Panjang dan Anggaran Paling Kabur',
     'Beton Dituang Hari Ini, Kas Negara Ikut Mengeras Jadi Nol',
     'Infrastruktur Dikebut Menjelang Peresmian; Kualitasnya Menyusul Kalau Sempat',

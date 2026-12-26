@@ -33,7 +33,7 @@ export function PemulaResults({ view, print }: { view: HostView; print: boolean 
         <h1>{fell ? 'Negara runtuh' : ENDING_LABEL[results.ending]}</h1>
         {fell
           ? <p>{upperFirst(ruinText(results.collapses))} di tahun {results.timeline.at(-1)!.year}. {anyPoints ? 'Tim lain dapat 0 poin.' : 'Semua tim dapat 0 poin, juga yang misinya tercapai.'}</p>
-          : <p>Angka negara {results.index}/10: semua tim {part(view.points.bonus[results.ending])}.{results.ending !== 'sejahtera' && ` Sejahtera mulai ${indexFor('sejahtera')}.`}</p>}
+          : <p>Angka negara {results.index}/10: {results.oknum ? 'tim selain Oknum' : 'semua tim'} {part(view.points.bonus[results.ending])}.{results.ending !== 'sejahtera' && ` Sejahtera mulai ${indexFor('sejahtera')}.`}</p>}
         <p className="ending-winner">{winnerLine(ranked, fell)}</p>
         {fell && <p>{lessonText(results.collapses)}</p>}
         {results.oknum && <p className="ending-oknum">Oknum: {ROLE_LABEL[results.oknum.role]}. Tugasnya meruntuhkan negara.</p>}
@@ -75,7 +75,7 @@ export function PemulaResults({ view, print }: { view: HostView; print: boolean 
           {view.debrief.titles.map(t => (
             <li key={t.title} className="card" {...roleProps(t.role)}>
               <h2 className="card-title">{t.title}</h2>
-              <span className="titles-who"><RoleName role={t.role} />{fell && <small>tanpa poin</small>}</span>
+              <span className="titles-who"><RoleName role={t.role} />{fell && !results.teams.some(team => team.role === t.role && team.score > 0) && <small>tanpa poin</small>}</span>
               {(print || !fell) && <p className="titles-why">{t.reason}</p>}
             </li>
           ))}
