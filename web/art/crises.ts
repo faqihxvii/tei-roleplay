@@ -65,6 +65,24 @@ function cabai(): Drawing {
   return merge(stage(), chilli('translate(40 72) scale(1.75)'), chilli('translate(170 12) scale(1.75)'), up(410, 60, 1.1), up(350, 40, 0.7));
 }
 
+// A school lunch tray past its best: a bare fish, wilting rice, smell and flies.
+function makanSiang(): Drawing {
+  const tray = shape('M92 176 H388 Q400 176 397 188 L380 268 Q377 280 364 280 H116 Q103 280 100 268 L83 188 Q80 176 92 176 Z', PAPER);
+  const cells = {
+    color: [rect(112, 194, 116, 68, { fill: 'url(#ht-pink-light)' }), rect(242, 194, 126, 68, { fill: 'url(#ht-red-light)' })],
+    ink: [rect(112, 194, 116, 68, { rx: 8, fill: 'none', stroke: INK, 'stroke-width': 4 }), rect(242, 194, 126, 68, { rx: 8, fill: 'none', stroke: INK, 'stroke-width': 4 })],
+  };
+  const rice = shape('M124 250 Q126 208 170 206 Q214 208 216 250 Z', PAPER);
+  const face = { color: [], ink: [line('M150 226 l10 10 M160 226 l-10 10 M182 226 l10 10 M192 226 l-10 10 M160 246 Q171 238 182 246', 4)] };
+  const fish = { color: [fill('M338 212 L358 228 L338 244 Q326 228 338 212 Z', RED)], ink: [line('M338 212 L358 228 L338 244 Q326 228 338 212 Z', 4), line('M328 228 H264 M312 214 V242 M296 216 V240 M280 218 V238 M264 228 L252 214 M264 228 L252 242', 5), circle(341, 226, 2.5, { fill: INK })] };
+  const smell = motion('M150 156 C136 136 164 124 150 104 M206 150 C192 130 220 118 206 98 M300 156 C286 136 314 124 300 104');
+  const fly = (x: number, y: number): Drawing => ({
+    color: [ellipse(x - 7, y - 8, 8, 5, { fill: PINK, transform: `rotate(35 ${x - 7} ${y - 8})` }), ellipse(x + 7, y - 8, 8, 5, { fill: PINK, transform: `rotate(-35 ${x + 7} ${y - 8})` })],
+    ink: [ellipse(x - 7, y - 8, 8, 5, { fill: 'none', stroke: INK, 'stroke-width': 2.5, transform: `rotate(35 ${x - 7} ${y - 8})` }), ellipse(x + 7, y - 8, 8, 5, { fill: 'none', stroke: INK, 'stroke-width': 2.5, transform: `rotate(-35 ${x + 7} ${y - 8})` }), ellipse(x, y, 5, 8, { fill: INK })],
+  });
+  return merge(stage(), tray, cells, rice, face, fish, smell, fly(252, 118), fly(352, 92), fly(98, 122));
+}
+
 function pupuk(): Drawing {
   const legs = { color: [], ink: [line('M196 262 L184 296 L168 298 M244 262 L258 294 L276 290', 7)] };
   const sack = shape('M150 270 L146 150 Q150 128 176 134 L252 134 Q278 128 282 150 L278 270 Z', PAPER);
@@ -250,9 +268,9 @@ export const CRISIS_ART: Record<string, { title: string; draw: () => Drawing }> 
   c_resesi: { title: 'Kapal kargo dengan peti kemas kosong', draw: resesi },
   c_latihan: { title: 'Grup keluarga penuh pesan harga naik', draw: latihan },
   // Paket Okt 2026: monthly packs reuse the cartoon of the nearest classic crisis with their own title,
-  // so a new pack needs no new drawing (docs/paket-krisis.md). Only the chillies have their own.
+  // so a new pack needs no new drawing (docs/paket-krisis.md). The chillies and the lunch tray have their own.
   c_cabai: { title: 'Dua cabai merah besar dengan harga yang naik', draw: cabai },
-  c_makansiang: { title: 'Jatah makan siang sekolah dengan label harga yang terbang', draw: beras },
+  c_makansiang: { title: 'Nampan makan siang sekolah yang basi, dikerubungi lalat', draw: makanSiang },
   c_antrebbm: { title: 'Grafik harga bahan bakar menjebol langit-langit', draw: minyak },
   c_pinjolguru: { title: 'Ponsel menawarkan pinjaman cair dengan kail', draw: pinjol },
   c_phkmassal: { title: 'Pabrik tutup dengan gerbang dirantai', draw: phk },

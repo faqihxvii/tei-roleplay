@@ -1,0 +1,76 @@
+/*
+ * Mode Sederhana, phone and projector (web/src/sederhana), and the stage its animated scenes play on.
+ * The scenes (web/motion) are drawn at 1920×1080 with the colours named here; the player scales them.
+ */
+@layer components {
+  /* ---------- scenes ---------- */
+  .adegan { position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; border: var(--border-heavy); border-radius: var(--radius-card-lg); background: var(--color-highlight); }
+  .adegan-stage {
+    --ink: var(--neutral-900); --paper: var(--neutral-0); --blush: var(--tei-pink-100); --pink: var(--tei-pink-300); --rose: var(--motion-rose); --bata: var(--motion-bata);
+    --red: var(--tei-red-600); --maroon: var(--tei-red-800); --jauh: var(--motion-jauh); --jalan: var(--neutral-400); --lampu: var(--motion-lampu); --emas: var(--motion-emas); --daun: var(--motion-daun);
+    --t1: var(--motion-t1); --t2: var(--motion-t2); --t5: var(--motion-t5);
+    position: absolute; top: 0; left: 0; width: 1920px; height: 1080px; transform-origin: 0 0; color: var(--color-ink);
+  }
+  .adegan-stage .ground { position: absolute; inset: 0; }
+  .adegan-stage .ground * { max-width: none; }
+
+  /* ---------- lives and coins ---------- */
+  .nyawa-row, .koin-row { display: inline-flex; align-items: center; gap: var(--spacing-1); }
+  .nyawa-row svg { width: 1.9rem; height: auto; fill: var(--color-surface); stroke: var(--color-ink); stroke-width: 2; stroke-linejoin: round; }
+  .nyawa-row svg.on { fill: var(--tei-red-600); }
+  .koin { display: grid; place-items: center; width: 2rem; height: 2rem; border: var(--border-strong); border-style: dashed; border-radius: var(--radius-full); color: var(--color-ink); font-size: var(--text-2xs); line-height: var(--leading-snug); font-weight: var(--font-weight-black); }
+  .koin.on { border-style: solid; background: var(--motion-lampu); }
+
+  /* ---------- projector ---------- */
+  .host.sederhana:has(.sd-tims) { height: 100dvh; overflow: hidden; padding-bottom: var(--spacing-4); gap: var(--spacing-4); }
+  .sd-bar { gap: var(--spacing-5); }
+  .sd-bar .nyawa-row svg { width: 2.4rem; }
+  .sd-tahun { font-size: var(--text-display-sm); font-weight: var(--font-weight-black); white-space: nowrap; }
+  .sd-tujuan { font-size: var(--text-sm); line-height: var(--leading-snug); font-weight: var(--font-weight-semibold); }
+  .sd-bar .topbar-end { gap: var(--spacing-3); }
+  .sd-bar .btn { white-space: nowrap; }
+  .sd-aturan { display: flex; flex: 1; flex-direction: column; align-items: center; gap: var(--spacing-4); min-height: 0; }
+  .sd-aturan .adegan { width: min(100%, calc((100dvh - 12rem) * 16 / 9)); }
+  .sd-langkah { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--spacing-3); }
+  .sd-langkah .btn.on { background: var(--color-ink); color: var(--color-on-inverse); }
+  .sd-atas { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: var(--spacing-6); flex: none; height: 15.5rem; }
+  .host .sd-krisis { flex-direction: row; align-items: center; gap: var(--spacing-5); }
+  .sd-gambar { flex: none; width: 15rem; }
+  .sd-gambar img { width: 100%; height: auto; border-radius: var(--radius-control); }
+  .sd-krisis h1 { font-size: var(--text-display-md); }
+  .sd-krisis p { margin-top: var(--spacing-2); font-size: var(--text-md); line-height: var(--leading-snug); }
+  .sd-krisis .sd-cuit { padding: var(--spacing-2) var(--spacing-3); border-radius: var(--radius-control); background: var(--color-highlight); font-size: var(--text-sm); }
+  .sd-ajakan { display: flex; align-items: center; gap: var(--spacing-5); font-size: var(--text-md); line-height: var(--leading-snug); font-weight: var(--font-weight-semibold); }
+  .sd-ajakan .timer.round { width: 9.5rem; font-size: var(--text-display-md); }
+  .sd-butuh { font-size: var(--text-display-sm); line-height: var(--leading-display); font-weight: var(--font-weight-black); letter-spacing: var(--tracking-display); }
+  .sd-ajakan .sd-butuh + p { margin-top: var(--spacing-3); }
+  .sd-hitung { display: flex; flex-direction: column; justify-content: center; font-size: var(--text-lg); font-weight: var(--font-weight-bold); }
+  .sd-angka { font-size: var(--text-display-lg); line-height: var(--leading-display); font-weight: var(--font-weight-black); letter-spacing: var(--tracking-display); }
+  .sd-tims { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--spacing-4); flex: 1; min-height: 0; }
+  .sd-tim { position: relative; display: flex; flex-direction: column; align-items: center; gap: var(--spacing-1_5); min-height: 0; overflow: hidden; border: var(--border-strong); border-radius: var(--radius-card); background: var(--color-surface); color: var(--color-ink); text-align: center; --color-muted: var(--neutral-600); }
+  .sd-muka { display: flex; flex: 1 1 0; align-items: flex-end; justify-content: center; align-self: stretch; min-height: 0; overflow: hidden; border-bottom: var(--border-strong); background: var(--role); }
+  .sd-muka .portrait { width: auto; height: 100%; max-height: 11rem; mix-blend-mode: normal; object-fit: contain; object-position: bottom; }
+  .sd-tim h2 { font-size: var(--text-md); }
+  .sd-ingkar { font-size: var(--text-xs); line-height: var(--leading-snug); font-weight: var(--font-weight-semibold); color: var(--color-muted); }
+  .sd-status { display: flex; flex-direction: column; justify-content: center; gap: var(--spacing-1); align-self: stretch; min-height: 6.4rem; padding: 0 var(--spacing-3) var(--spacing-3); }
+  .sd-janji, .sd-pilihan { padding: var(--spacing-1_5) var(--spacing-2); border: var(--border-strong); border-radius: var(--radius-control); font-size: var(--text-sm); line-height: var(--leading-snug); font-weight: var(--font-weight-black); }
+  .sd-janji.kosong { border-style: dashed; font-weight: var(--font-weight-semibold); }
+  .sd-janji.untung, .sd-pilihan.untung { background: var(--motion-lampu); }
+  .sd-pilihan.tutup { background: var(--tei-red-800); color: var(--color-on-inverse); font-size: var(--text-lg); }
+  .sd-siap, .sd-aksi { font-size: var(--text-sm); line-height: var(--leading-snug); }
+  .sd-tim.buka .sd-pilihan { animation: sd-balik var(--duration-base) var(--ease-paper); }
+  @keyframes sd-balik { from { transform: scaleX(0); } }
+  .sd-cap { position: absolute; top: var(--spacing-3); left: 50%; padding: var(--spacing-1) var(--spacing-3); border: var(--border-strong); border-radius: var(--radius-small); background: var(--color-surface); color: var(--tei-red-600); font-size: var(--text-sm); font-weight: var(--font-weight-black); white-space: nowrap; transform: translateX(-50%) rotate(-6deg); }
+  .sd-layar { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: var(--color-highlight); }
+  .sd-layar .adegan { width: min(100vw, 100dvh * 16 / 9); border: 0; border-radius: 0; }
+  .sd-penutup { display: flex; flex-direction: column; gap: var(--spacing-2); }
+  .sd-riwayat { display: flex; justify-content: center; gap: var(--spacing-1); }
+  .sd-riwayat li { display: grid; place-items: center; width: 1.75rem; height: 1.75rem; border: var(--border-strong); border-radius: var(--radius-small); font-size: var(--text-xs); line-height: var(--leading-snug); font-weight: var(--font-weight-black); }
+  .sd-riwayat li.untung { background: var(--motion-lampu); }
+
+  /* ---------- phone ---------- */
+  .sd-kantong { display: flex; align-items: center; justify-content: space-between; }
+  .sd-aturan-hp { font-size: var(--text-md); line-height: var(--leading-snug); }
+  .sd-aturan-hp dt { font-weight: var(--font-weight-black); }
+  .phone .sd-soal { display: block; }
+}

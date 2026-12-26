@@ -5,6 +5,8 @@ import { SURVEY_COMMENT_MAX, validSurveyAnswers, type SurveyAnswers } from './co
 import { DEBRIEF_SECTIONS, type DebriefSection, type DebriefState } from './debrief';
 import type { AssignMode, FinalVote, QuizStage, RoomErrorCode, Tempo } from './room';
 import type { HostView, PlayerView } from './views';
+import { PILIHAN, type Pilihan } from '../../engine/src/sederhana/aturan';
+import type { HostSederhana, PemainSederhana } from './sederhana/tampilan';
 
 // Wire format between the server and its clients. Everything a client sends is untrusted,
 // so parseClientMessage accepts only the exact shapes below.
@@ -39,6 +41,10 @@ export type ClientMessage =
   | { t: 'quiz'; stage: QuizStage; answers: number[] }
   | { t: 'survey'; answers: SurveyAnswers; comment: string | null }
   | { t: 'react'; kind: ReactionKind }
+  // Mode Sederhana: the team's public promise, a player's secret vote, and (host) another game
+  | { t: 'janji'; pilihan: Pilihan }
+  | { t: 'pilih'; pilihan: Pilihan }
+  | { t: 'mainLagi' }
   // gives the seat back while the room is still gathering
   | { t: 'leave' }
   // any bound client: a script error for the anonymous telemetry
@@ -51,8 +57,8 @@ export type ReactionKind = typeof REACTIONS[number];
 export type ServerMessage =
   | { t: 'welcome'; as: 'host' }
   | { t: 'welcome'; as: 'player'; playerId: string; token: string }
-  | { t: 'host-state'; now: number; view: HostView }
-  | { t: 'player-state'; now: number; view: PlayerView }
+  | { t: 'host-state'; now: number; view: HostView | HostSederhana }
+  | { t: 'player-state'; now: number; view: PlayerView | PemainSederhana }
   | { t: 'error'; code: RoomErrorCode | 'ruangan-tidak-ada' | 'pesan-salah' | 'terlalu-cepat' | 'bukan-host'; message: string }
   | { t: 'kicked' }
   // the seat this phone gave back is free
@@ -60,9 +66,9 @@ export type ServerMessage =
   | { t: 'reaction'; kind: ReactionKind; role: Role | null };
 
 export const HOST_ONLY = new Set<ClientMessage['t']>([
-  'assign', 'move', 'kick', 'startBriefing', 'next', 'begin', 'endPractice', 'pause', 'resume-clock', 'addTime', 'tempo', 'hostDecide', 'hostReady', 'hostFinal', 'debrief',
+  'assign', 'move', 'kick', 'startBriefing', 'next', 'begin', 'endPractice', 'pause', 'resume-clock', 'addTime', 'tempo', 'hostDecide', 'hostReady', 'hostFinal', 'debrief', 'mainLagi',
 ]);
-export const PLAYER_ONLY = new Set<ClientMessage['t']>(['propose', 'lock', 'ready', 'pactPropose', 'pactRespond', 'final', 'quiz', 'survey', 'react', 'leave']);
+export const PLAYER_ONLY = new Set<ClientMessage['t']>(['propose', 'lock', 'ready', 'pactPropose', 'pactRespond', 'final', 'quiz', 'survey', 'react', 'leave', 'janji', 'pilih']);
 
 const CODE_RE = /^[A-Z]{4}$/;
 const TOKEN_RE = /^[A-Za-z0-9_-]{16,64}$/;
@@ -161,6 +167,10 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       return isString(m.playerId, ID_RE) ? { t: 'kick', playerId: m.playerId } : null;
     case 'begin':
       return typeof m.practice === 'boolean' ? { t: 'begin', practice: m.practice } : null;
+    case 'janji':
+    case 'pilih':
+      return PILIHAN.includes(m.pilihan as Pilihan) ? { t: m.t, pilihan: m.pilihan as Pilihan } : null;
+    case 'mainLagi':
     case 'leave':
     case 'startBriefing':
     case 'endPractice':

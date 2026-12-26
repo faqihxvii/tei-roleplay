@@ -36,6 +36,16 @@
   --neutral-inverse-text: #f8f7f3;
   --green-700: #166534;
   --amber-800: #8a4b0f;
+  /* The animated scenes of Mode Sederhana (web/motion): tones between the palette's, and the roles' colours. */
+  --motion-rose: #e98a7c;
+  --motion-bata: #b8574a;
+  --motion-jauh: #f3c4b9;
+  --motion-lampu: #ffd98a;
+  --motion-emas: #e0a100;
+  --motion-daun: #3f7d58;
+  --motion-t1: #1b2a41;
+  --motion-t2: #0067a5;
+  --motion-t5: #5fb49c;
 }
 
 @theme static {
