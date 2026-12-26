@@ -36,16 +36,19 @@ export function isOknumIdentified(state: GameState, votes: Partial<Record<Role, 
 }
 
 /** Mean of the four "how good is life" indicators, rounded (GDD, "Ending"). */
-export function indexNegara(stats: Stats): number {
+export function indexNegara(stats: Pick<Stats, 'kerja' | 'kepercayaan' | 'harga' | 'keresahan'>): number {
   return Math.round((stats.kerja + stats.kepercayaan + (10 - stats.harga) + (10 - stats.keresahan)) / 4);
 }
 
-export function getEnding(state: GameState): Ending {
-  if (state.collapses.length > 0) return 'kolaps';
-  const index = indexNegara(state.stats);
+/** How a country that did not collapse ends at this index. */
+export function endingAt(index: number): Exclude<Ending, 'kolaps'> {
   if (index >= 7) return 'sejahtera';
   if (index >= 4) return 'bertahan';
   return 'tertatih';
+}
+
+export function getEnding(state: GameState): Ending {
+  return state.collapses.length > 0 ? 'kolaps' : endingAt(indexNegara(state.stats));
 }
 
 /**

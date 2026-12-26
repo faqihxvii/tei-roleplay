@@ -64,6 +64,11 @@ export function Phone() {
         setView(message.view);
         break;
       }
+      case 'left':
+        if (sessionRef.current) storage.remove(tokenKey(sessionRef.current.code));
+        setSession(null);
+        setView(null);
+        break;
       case 'kicked':
         if (sessionRef.current) storage.remove(tokenKey(sessionRef.current.code));
         setKicked(true);
@@ -82,6 +87,9 @@ export function Phone() {
   };
 
   const { status, send } = useRoomSocket(hello, onMessage, !!session && !kicked);
+
+  /** Gives the seat back. The form returns once the server says `left`, so no empty seat stays behind. */
+  const leave = status === 'terhubung' ? () => send({ t: 'leave' }) : null;
 
   useEffect(() => {
     if (!notice) return;
@@ -125,19 +133,19 @@ export function Phone() {
       {status !== 'terhubung' && <p className="banner" role="status">{status === 'terputus' ? 'Sinyal putus. Menyambung ulang…' : 'Menghubungkan…'}</p>}
       {notice && <p className="banner warn" role="alert">{notice}</p>}
       <StepAnnouncer label={whereLabel(view)} />
-      <PhoneShell view={view} now={clock.now}><CurrentScreen view={view} send={send} now={clock.now} /></PhoneShell>
+      <PhoneShell view={view} now={clock.now}><CurrentScreen view={view} send={send} now={clock.now} onLeave={leave} /></PhoneShell>
     </main>
   );
 }
 
-function CurrentScreen({ view, send, now }: { view: PlayerView; send: Send; now: () => number }) {
+function CurrentScreen({ view, send, now, onLeave }: { view: PlayerView; send: Send; now: () => number; onLeave: (() => void) | null }) {
   // The pre quiz runs from the waiting room into the briefing, so it is held here, above both.
   const [inQuiz, setInQuiz] = useState(false);
   const quiz = view.myQuiz?.open === 'pra' ? view.myQuiz : null;
   useTitleFocus(quiz && inQuiz ? 'kuis' : 'layar');
   if (quiz && inQuiz) return <QuizForm quiz={quiz} send={send} draftKey={`${view.code}:${view.me.id}`} onExit={() => setInQuiz(false)} />;
   const onQuiz = quiz ? () => setInQuiz(true) : undefined;
-  if (!view.team || view.phase === 'gabung') return <WaitingScreen view={view} onQuiz={onQuiz} />;
+  if (!view.team || view.phase === 'gabung') return <WaitingScreen view={view} onQuiz={onQuiz} onLeave={onLeave} />;
   if (view.phase === 'briefing') return <BriefingScreen view={view} onQuiz={onQuiz} />;
   if (view.phase === 'tebak') return <GuessScreen view={view} send={send} />;
   if (view.phase === 'selesai') return <ResultsScreen view={view} send={send} />;

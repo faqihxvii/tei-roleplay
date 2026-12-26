@@ -156,6 +156,29 @@ test('a kicked phone is told so and cannot come back with its token', async () =
   await srv.close();
 });
 
+test('a phone that gives its seat back frees the name, on every tab it had open', async () => {
+  const srv = await start();
+  const { code, hostToken } = (await (await fetch(`${srv.http}/api/rooms`, { method: 'POST' })).json()) as { code: string; hostToken: string };
+  const host = await connect(srv.ws);
+  host.send({ t: 'host', code, token: hostToken });
+  const phone = await connect(srv.ws);
+  phone.send({ t: 'join', code, nickname: 'Salah' });
+  const { token } = (await phone.next('welcome')) as { token: string };
+  const tab = await connect(srv.ws);
+  tab.send({ t: 'resume', code, token });
+  await tab.next('player-state');
+  phone.send({ t: 'leave' });
+  await Promise.all([phone.next('left'), tab.next('left')]);
+  const again = await connect(srv.ws);
+  again.send({ t: 'join', code, nickname: 'Salah' });
+  await again.next('welcome');
+  const state = await host.next('host-state', m => m.view.players.length === 1 && m.view.players[0]!.connected);
+  assert.equal(state.view.players[0]!.nickname, 'Salah');
+  host.close();
+  again.close();
+  await srv.close();
+});
+
 test('sockets from a foreign origin are refused', async () => {
   const srv = await start();
   const previous = process.env.NODE_ENV;

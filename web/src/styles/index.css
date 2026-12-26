@@ -4,7 +4,9 @@
  *   theme      tokens.css       design tokens as CSS variables
  *   base       preflight, then base.css: element defaults (type, links, focus, selection)
  *   components components.css   parts shared by phone, projector and console: buttons, cards, meters…
+ *              plain.css        Mode Pemula's needle meters and consequence lists (web/src/plain)
  *              phone-year.css   the phone's year loop · phone-other.css  its screens around the game
+ *              phone-pemula.css Mode Pemula's phone: the goal bar, choices, deals and results
  *              projector.css    the main screen, the console, the debrief and the printed paper
  *   utilities  Tailwind classes in the JSX, for layout and spacing between parts
  * Utilities win over components, so a component can always be placed and spaced in the JSX.
@@ -15,8 +17,10 @@
 @import './tokens.css';
 @import './base.css';
 @import './components.css';
+@import './plain.css';
 @import './phone-year.css';
 @import './phone-other.css';
+@import './phone-pemula.css';
 @import './projector.css';
 
 @source '../';

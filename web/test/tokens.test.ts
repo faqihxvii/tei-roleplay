@@ -90,7 +90,9 @@ test('the scale stays small', () => {
 test('every token the stylesheets use is defined', () => {
   const defined = new Set([...tokens.matchAll(/(--[a-z0-9_-]+):/g)].map(m => m[1]));
   // Set per element from the engine's role palette or by components at runtime.
-  for (const runtime of ['--role', '--role-ink', '--role-pattern', '--hold-ms', '--level']) defined.add(runtime);
+  for (const runtime of ['--role', '--role-ink', '--role-pattern', '--hold-ms', '--level', '--meter-from', '--meter-to', '--meter-left', '--meter-span', '--meter-danger', '--meter-warning']) defined.add(runtime);
+  const local = [...styles.matchAll(/(--(?:bad|stripes|rest|warn)):/g)].map(m => m[1]!); // plain.css's bar, set on the bar itself
+  for (const name of local) defined.add(name);
   const used = new Set([...styles.matchAll(/var\((--[a-z0-9_-]+)/g)].map(m => m[1]!));
   assert.deepEqual([...used].filter(u => !defined.has(u)), []);
 });

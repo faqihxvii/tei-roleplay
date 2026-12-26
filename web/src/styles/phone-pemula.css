@@ -1,0 +1,130 @@
+/*
+ * Mode Pemula on the phone (web/src/phone): the goal on every screen, the crisis with its three
+ * choices, deals as two choices, and the year's result. The meters and lists inside are plain.css.
+ */
+@layer components {
+  /* ---------- the goal, always in view ---------- */
+  /* The root size shrinks on short phones (base.css); small words here stop at 13px. */
+  .phone:has(.goal-head) { --text-xs: max(13px, 0.9rem); --text-2xs: max(13px, 0.8rem); }
+  /* Two lines on the left, the clock and the team's button beside both, then the points across. */
+  .goal-head { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 0 var(--spacing-2); padding-top: calc(var(--spacing-3) + env(safe-area-inset-top)); padding-bottom: var(--spacing-3); }
+  .goal-head > :is(.goal-line, .goal-over) { grid-column: 1 / -1; }
+  .goal-head > .goal-line { grid-row: 2; margin-bottom: var(--spacing-1); letter-spacing: var(--tracking-tight); }
+  .goal-head > .goal-where { grid-area: 3 / 1; align-self: end; }
+  .goal-head > .timer { grid-area: 3 / 2 / span 2; align-self: center; }
+  .goal-head > .team-button { grid-area: 3 / 3 / span 2; align-self: center; }
+  .goal-head > .goal-over { margin-top: var(--spacing-1_5); }
+  .goal-head > .goal-points { display: contents; }
+  .goal-head .goal-points-label { grid-area: 4 / 1; align-self: start; }
+  .goal-head .goal-points dl { grid-area: 5 / 1 / auto / -1; }
+  .goal-line { font-size: var(--text-2xs); line-height: var(--leading-snug); font-weight: var(--font-weight-black); }
+  .goal-line span { display: inline-block; }
+  .goal-where { display: flex; flex-wrap: wrap; align-items: center; min-height: 1.5rem; gap: 0 var(--spacing-2); font-size: var(--text-2xs); white-space: nowrap; line-height: var(--leading-snug); font-weight: var(--font-weight-semibold); }
+  [data-phase='hasil'] .goal-where .tag { background: var(--color-on-inverse); color: var(--color-ink); }
+  .goal-points-label { font-size: var(--text-2xs); line-height: var(--leading-snug); }
+  .goal-points dl { display: flex; gap: var(--spacing-1_5); padding-top: var(--spacing-1); }
+  /* Wider for longer words, so three still stand side by side. */
+  .goal-cell { flex: 1 1 auto; min-width: min-content; padding: var(--spacing-1) var(--spacing-1_5); border: 2px solid var(--neutral-900); border-radius: var(--radius-small); background: var(--neutral-0); color: var(--neutral-900); font-size: var(--text-xs); line-height: var(--leading-snug); }
+  .goal-cell dt { font-weight: var(--font-weight-black); white-space: nowrap; }
+  .goal-cell.plus dt { color: var(--green-700); }
+  .goal-cell.minus dt { color: var(--tei-red-600); }
+  .goal-cell dd { color: var(--neutral-700); }
+  .goal-over { padding: var(--spacing-2) var(--spacing-3); border-radius: var(--radius-small); background: var(--tei-red-600); color: var(--color-on-inverse); font-weight: var(--font-weight-bold); }
+
+  /* ---------- the mission ---------- */
+  .how-to p { text-wrap: pretty; }
+  .mission-card { gap: var(--spacing-1_5); }
+  .mission-head { display: flex; justify-content: space-between; gap: var(--spacing-3); font-size: var(--text-sm); }
+  .mission-head .plain-icon { display: inline-block; vertical-align: text-bottom; }
+  .mission-words { font-size: var(--text-lg); line-height: var(--leading-snug); font-weight: var(--font-weight-black); }
+  .mission-progress { display: grid; gap: var(--spacing-1_5); font-size: var(--text-xs); line-height: var(--leading-snug); font-weight: var(--font-weight-semibold); }
+  .mission-progress li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--spacing-1) var(--spacing-2); }
+  .mission-progress .plain-icon { color: var(--color-warning); }
+  .mission-progress .done .plain-icon { color: var(--color-success); }
+  .mission-progress .lost .plain-icon { color: var(--color-danger); }
+  .mission-progress small { display: block; font-size: inherit; font-weight: var(--font-weight-regular); color: var(--color-muted); }
+  .mission-progress li > span { text-wrap: balance; }
+  .mission-progress em { font-style: normal; color: var(--color-muted); }
+  .mission-progress progress { grid-column: 1 / -1; width: 100%; height: 6px; appearance: none; border: none; border-radius: var(--radius-full); overflow: hidden; background: var(--color-line); }
+  .mission-progress progress::-webkit-progress-bar { background: var(--color-line); }
+  .mission-progress progress::-webkit-progress-value { background: var(--color-ink); }
+  .mission-progress progress::-moz-progress-bar { background: var(--color-ink); }
+
+  /* ---------- the crisis and its three choices ---------- */
+  .problem { gap: 0; padding: 0; overflow: hidden; }
+  .meter-coming { margin-top: var(--spacing-2); font-size: var(--text-sm); line-height: var(--leading-snug); color: var(--color-copy); }
+  .problem-scene { position: relative; isolation: isolate; display: flex; align-items: flex-end; min-height: 5rem; background: var(--color-inverse); color: var(--color-on-inverse); }
+  .problem-scene img { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; }
+  /* A flat veil, dark enough for the words on any photo. */
+  .problem-scene::before { content: ''; position: absolute; inset: 0; z-index: -1; background: color-mix(in srgb, var(--neutral-950) 68%, transparent); }
+  .problem-words, .problem-words.screen-title:not(.long, .card-name) { padding: var(--spacing-3) var(--spacing-4); font-size: var(--text-md); line-height: var(--leading-snug); font-weight: var(--font-weight-black); letter-spacing: var(--tracking-tight); text-wrap: balance; }
+  .problem-state { display: grid; gap: var(--spacing-3); padding: var(--spacing-3) var(--spacing-4); }
+  /* One line per meter here: name, short bar, word. */
+  .problem .plain-meters { gap: var(--spacing-2); }
+  .problem .plain-meter { grid-template-columns: max(6.75rem, 104px) minmax(0, 1fr) 5.25rem; font-size: var(--text-xs); }
+  .problem .plain-meter-bar { grid-area: 1 / 2; height: 1rem; }
+  /* Shorter marks, so the needles of two rows never touch. */
+  .problem .plain-meter-needle { height: 1.375rem; }
+  .problem .plain-meter-word { grid-area: 1 / 3; text-align: left; white-space: nowrap; }
+  .problem .plain-meter-note { margin-top: var(--spacing-1); font-size: var(--text-xs); }
+  .meter-hint { padding-top: var(--spacing-1_5); font-size: var(--text-xs); line-height: var(--leading-snug); color: var(--color-muted); }
+  .problem .mission-progress { padding-top: var(--spacing-2); border-top: 2px solid var(--color-line); }
+  .problem.big { flex: 1; }
+  .problem.big .problem-scene { flex: 1; min-height: 12rem; }
+  .problem.big .problem-scene::before { top: auto; height: 100%; background: color-mix(in srgb, var(--neutral-950) 58%, transparent); }
+  .problem.big .problem-words.screen-title:not(.long, .card-name) { font-size: var(--text-xl); }
+  .photo-credit { padding: 0 var(--spacing-4) var(--spacing-3); font-size: var(--text-2xs); color: var(--color-muted); }
+
+  .new-rule { padding-block: var(--spacing-2); border: var(--border-strong); font-size: var(--text-xs); line-height: var(--leading-snug); font-weight: var(--font-weight-regular); }
+  .new-rule .plain-icon { display: inline-block; vertical-align: text-bottom; }
+
+  .choose .phone-main { gap: var(--spacing-3); }
+  .choose .screen-title:not(.problem-words) { font-size: var(--text-lg); }
+  .choose-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--spacing-3); }
+  .choose-head p { font-size: var(--text-xs); font-weight: var(--font-weight-semibold); }
+  .choices { display: grid; gap: var(--spacing-2); }
+  .choice { position: relative; padding: var(--spacing-1_5) var(--spacing-4) var(--spacing-2); border: var(--border-strong); border-radius: var(--radius-control); background: var(--neutral-0); color: var(--neutral-900);
+    --color-copy: var(--neutral-700); --color-muted: var(--neutral-600); --color-success: var(--green-700); --color-warning: var(--amber-800); --color-danger: var(--tei-red-600); --focus-color: var(--tei-red-600); }
+  .choice .plain-effects { font-size: var(--text-xs); }
+  .choice-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--spacing-2); }
+  .choice-name { flex: 1; min-height: var(--spacing-8); text-align: left; font-size: var(--text-sm); line-height: var(--leading-snug); font-weight: var(--font-weight-black); cursor: pointer; }
+  /* The whole card presses until it opens; then only its name does, to close it. */
+  .choice:not(.open) .choice-name::after { content: ''; position: absolute; inset: 0; }
+  .choice:not(.open):has(.choice-name:focus-visible) { outline: var(--focus-width) solid var(--phase-ink); outline-offset: var(--focus-offset); }
+  .choice:not(.open) .choice-name:focus-visible { outline: none; }
+  .choice.open { box-shadow: var(--shadow-edge); }
+  .choice.open .choice-name { min-height: var(--spacing-tap); font-size: var(--text-md); }
+  /* Closed beside an open one: only its name is left, still a full target (44px on any phone; rem shrinks on short ones). */
+  .choices:has(.open) .choice:not(.open) { padding-block: 0; }
+  .choices:has(.open) .choice:not(.open) .choice-name { min-height: 44px; }
+  .weigh { display: grid; gap: var(--spacing-3); }
+  .weigh .btn { width: 100%; }
+  .weigh-when { font-size: var(--text-sm); }
+  .weigh-when:not(:first-child) { padding-top: var(--spacing-2); border-top: 2px solid var(--color-line); }
+
+  /* In the corner, so it never lands on the face. */
+  .phone:has(.goal-head) .sealed-card .stamp { top: var(--spacing-3); right: var(--spacing-3); left: auto; padding: var(--spacing-0_5) var(--spacing-3); border-width: 4px; font-size: var(--text-lg); translate: none; }
+
+  /* ---------- Negosiasi ---------- */
+  .deal-half { gap: var(--spacing-1); padding-block: var(--spacing-3); }
+  .deal-who { display: flex; align-items: center; gap: var(--spacing-2); font-size: var(--text-xs); font-weight: var(--font-weight-semibold); }
+  .deal-choice { font-size: var(--text-md); }
+  .plain-offer .screen-title { font-size: var(--text-display-md); }
+  .answer-words { display: grid; }
+  .answer-words small { font-size: var(--text-xs); font-weight: var(--font-weight-regular); letter-spacing: var(--tracking-normal); }
+
+  /* ---------- the year's result, and the game's ---------- */
+  .outcome .screen-title.card-title { font-size: var(--text-lg); }
+  .kata-warga { padding-left: var(--spacing-3); border-left: 4px solid var(--color-brand-soft); line-height: var(--leading-snug); }
+  .overruled { font-size: var(--text-xs); line-height: var(--leading-snug); font-weight: var(--font-weight-semibold); color: var(--color-copy); }
+  .promise-results, .outcome .mission-progress { padding-top: var(--spacing-3); border-top: 2px solid var(--color-line); }
+  /* The mission is what the class came to read, so the face stays small. */
+  .mission-reveal .face-card-picture { flex: none; height: 9rem; }
+  .score-sum { display: grid; line-height: var(--leading-snug); }
+  .score-sum div { display: flex; justify-content: space-between; gap: var(--spacing-4); padding-block: var(--spacing-2); border-bottom: 2px solid var(--color-line); }
+  .score-sum dt { font-weight: var(--font-weight-semibold); }
+  .score-sum small { display: block; font-size: var(--text-xs); font-weight: var(--font-weight-regular); color: var(--color-muted); }
+  .score-sum dd { font-weight: var(--font-weight-black); }
+  .score-total { display: flex; align-items: baseline; justify-content: space-between; font-weight: var(--font-weight-black); }
+  .score-total strong { font-size: var(--text-xl); }
+}

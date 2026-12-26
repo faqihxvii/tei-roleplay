@@ -5,8 +5,8 @@ Aturan permainan The Economic Influence versi rebuild, sesuai GDD. Ditulis sebag
 - `src/game.ts`: `createGame`, `resolveYear` (urutan resolusi 1–6 di GDD), dan mode preview untuk pertanyaan "bagaimana jika?".
 - `src/scoring.ts`: Indeks Negara, ending, skor akhir, dan voting Oknum.
 - `src/pacts.ts`: syarat pakta, pengecekan pakta setelah pengungkapan, dan templat pakta.
-- `src/content/`: draf kartu kebijakan (40), kartu krisis (12), dan agenda (16). Teks final ditulis tim konten.
-- `print/`: generator kit cetak (kartu, papan, lembar peran, buku fasilitator) langsung dari data engine.
+- `src/content/`: draf kartu kebijakan (40), kartu krisis (12), dan agenda (16). Teks final ditulis tim konten. Untuk Mode Pemula: respons tiap krisis (`responses.ts`), nama polosnya (`plain.ts`), kalimat masalah tiap krisis (`problems.ts`), dan misi dalam kata sehari-hari beserta kemajuannya (`missions.ts`).
+- `print/`: generator kit cetak (kartu, papan, lembar peran, buku fasilitator) langsung dari data engine. Kit kertas memakai aturan Lanjutan.
 - `sim/`: bot Kooperatif, Egois, Acak, dan Oknum, serta simulator balancing.
 
 ```sh

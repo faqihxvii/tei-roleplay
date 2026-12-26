@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { getCrisis } from '../src/content/crises';
-import { cloneState, createGame, INITIAL_STATS, resolveYear, RULES } from '../src/game';
+import { CRISIS_PACKS, getCrisis } from '../src/content/crises';
+import { getCard } from '../src/content/policies';
+import { cardEffects, cloneState, createGame, hasNegosiasi, INITIAL_STATS, resolveYear, RULES } from '../src/game';
 import { checkPacts, emptyTally, tallyPacts } from '../src/pacts';
 import { isOknumIdentified, SCORE, scoreGame } from '../src/scoring';
 import { ROLES, type GameState, type Role, type YearDecisions } from '../src/types';
@@ -292,4 +293,53 @@ test('Lanjutan: whoever owns the card a crisis rewards is always dealt it', asyn
       state = resolveYear(state, neutral());
     }
   }
+});
+
+test('Pemula has no cost that no choice names: no yearly bill, and spending is never halved', () => {
+  const state = createGame({ seed: 7, mode: 'pemula', firstCrisis: 'c_cabai', crisisPack: '2026-10' });
+  const poor = { ...state, year: 4, stats: { ...state.stats, kas: 2 } };
+  const after = resolveYear(poor, neutral());
+  assert.equal(after.log[0]!.statsAfter.kas, 2);
+  assert.equal(after.austerity, false);
+  const lanjutan = createGame({ seed: 7, firstCrisis: 'c_cabai', crisisPack: '2026-10' });
+  const broke = resolveYear({ ...lanjutan, stats: { ...lanjutan.stats, kas: 2 } }, neutral());
+  assert.equal(broke.log[0]!.statsAfter.kas, 2 - RULES.bebanRutinKas);
+  assert.equal(broke.austerity, true);
+});
+
+test('what Pemula shows on a choice is exactly what the year adds for it, doubled crises included', () => {
+  for (const { id: crisisPack } of CRISIS_PACKS) for (let seed = 1; seed <= 20; seed++) {
+    let state = createGame({ seed, mode: 'pemula', crisisPack });
+    while (!state.ended) {
+      const picks = neutral();
+      ROLES.forEach((role, i) => { picks[role].cardId = state.hands[role][(seed + i + state.year) % 3]!; });
+      const shown = Object.fromEntries(ROLES.map(role => [picks[role].cardId!, cardEffects(state, getCard(picks[role].cardId!)).now]));
+      state = resolveYear(state, picks);
+      for (const [cardId, effects] of Object.entries(shown)) {
+        const landed = Object.fromEntries(state.log.at(-1)!.deltas.filter(d => d.cause === `kartu:${cardId}`).map(d => [d.stat, d.amount]));
+        assert.deepEqual(landed, Object.fromEntries(Object.entries(effects).filter(([, n]) => n)), `${cardId}, seed ${seed}`);
+      }
+    }
+  }
+});
+
+test('Pemula adds one rule a year: Negosiasi from year 2, effects that wait from year 3', () => {
+  const state = createGame({ seed: 7, mode: 'pemula', firstCrisis: 'c_cabai', crisisPack: '2026-10' });
+  const storage = getCard('rsp_cabaiPemB');
+  assert.ok(storage.delayed?.length);
+  assert.equal(hasNegosiasi(state), false);
+  assert.deepEqual(cardEffects(state, storage).later, []);
+  const early = resolveYear(state, { ...neutral(), pemerintah: { role: 'pemerintah', cardId: storage.id, pajak: 0 } }, { preview: true });
+  assert.deepEqual(early.pipeline, []);
+  assert.equal(hasNegosiasi({ ...state, year: 2 }), true);
+  assert.equal(cardEffects({ ...state, year: 2 }, storage).later.length, 0);
+  assert.equal(cardEffects({ ...state, year: 3 }, storage).later.length, 1);
+  // Nothing is lost or gained by landing early.
+  const sum = (fx: Record<string, number>[]) => fx.flatMap(Object.values).reduce((a, b) => a + b, 0);
+  const late = cardEffects({ ...state, year: 3 }, storage);
+  assert.equal(sum([cardEffects(state, storage).now as never]), sum([late.now, ...late.later.map(d => d.effects)] as never));
+  // Lanjutan keeps every rule from the first year.
+  const full = createGame({ seed: 7 });
+  assert.equal(hasNegosiasi(full), true);
+  assert.equal(cardEffects(full, storage).later.length, 1);
 });

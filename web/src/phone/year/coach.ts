@@ -27,13 +27,12 @@ const PRACTICE_COACH: Record<YearStep, { phone: string; spokesperson?: string }>
   },
 };
 
-/** Pemula's own words where the rules differ: three responses instead of cards and levers. */
+/** Pemula's screens explain themselves; only the two that need a hand say more than "Latihan". */
 const PEMULA_COACH: Partial<Record<YearStep, { phone: string; spokesperson?: string }>> = {
-  rapat: {
-    phone: 'Lihat tiga kartu satu per satu, lalu tekan Pilih ini.',
-  },
+  rapat: { phone: 'Sentuh satu pilihan untuk melihat dampaknya.' },
+  pengesahan: { phone: '', spokesperson: 'Tahan tombol SAH sampai penuh.' },
 };
 
-export function coachFor(step: YearStep, pemula: boolean) {
-  return (pemula && PEMULA_COACH[step]) || PRACTICE_COACH[step];
+export function coachFor(step: YearStep, pemula: boolean): { phone: string; spokesperson?: string } {
+  return pemula ? PEMULA_COACH[step] ?? { phone: '' } : PRACTICE_COACH[step];
 }

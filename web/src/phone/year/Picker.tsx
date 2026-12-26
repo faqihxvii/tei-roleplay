@@ -22,7 +22,7 @@ interface PickerProps {
   onCancel?: () => void;
 }
 
-/** Making a decision: one card at a time, then (Lanjutan) one question per lever or power. */
+/** Lanjutan's decision: one card at a time, then one question per lever or power (Pemula: Choose.tsx). */
 export function Picker({ view, answers, onAnswers, only, onDone, onCancel }: PickerProps) {
   const ctx = view.decision!;
   const questions = leverQuestions(ctx);
@@ -83,7 +83,6 @@ function CardBrowser({ view, answers, onPick, onCancel }: { view: PlayerView; an
   const [index, setIndex] = useState(() => Math.max(0, cards.findIndex(c => (c?.id ?? null) === answers[CARD])));
   const at = Math.min(index, cards.length - 1);
   const card = cards[at] ?? null;
-  const pemula = ctx.mode === 'pemula';
   const values = cards.map(c => c?.id ?? null);
   const promises = promisesOn(view.pacts, preview(ctx, { ...answers, [CARD]: card?.id ?? null }), CARD, values);
   const blocked = !!card && !card.playable;
@@ -105,19 +104,18 @@ function CardBrowser({ view, answers, onPick, onCancel }: { view: PlayerView; an
       {view.stats && <Meters stats={view.stats} effects={card?.effects} />}
       <SlideIn key={card?.id ?? 'tanpa'} from="kanan" className="flex grow flex-col">
         <FaceCard role={ctx.role} expression={!card ? 'tenang' : blocked ? 'panik' : 'senang'} stacked={cards.length > 1}>
-          <CardWords card={card} slot={pemula ? 'ABC'[at] : undefined} votes={votesFor(ctx, CARD, card?.id ?? null)} promises={promises} />
+          <CardWords card={card} votes={votesFor(ctx, CARD, card?.id ?? null)} promises={promises} />
         </FaceCard>
       </SlideIn>
     </Screen>
   );
 }
 
-function CardWords({ card, slot, votes, promises }: { card: CardView | null; slot?: string; votes: number; promises: OwnPromise[] }) {
+function CardWords({ card, votes, promises }: { card: CardView | null; votes: number; promises: OwnPromise[] }) {
   const other = card ? otherEffects(card.effects) : [];
   return (
     <>
       <h1 className="screen-title card-name" tabIndex={-1}>
-        {slot && <span className="slot"><span className="sr-only">Respons </span>{slot}</span>}
         <span>{card?.name ?? 'Tidak memainkan kartu'}</span>
       </h1>
       {card && !card.playable && <p className="card-warning">Belum bisa dipilih. {card.requires ?? 'Syaratnya belum terpenuhi'}.</p>}

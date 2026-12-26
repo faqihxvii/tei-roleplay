@@ -1,5 +1,6 @@
 import type { Decision } from '../../engine/src/types';
 import type { CardView, DecisionContext } from '../../room/src/views';
+import { signed } from './text';
 import { leverQuestions, leverValue, votesFor, withLever, type LeverQuestion } from './levers';
 
 // One form for a team's yearly decision: a policy card plus the role's levers and power. The
@@ -13,7 +14,7 @@ function VoteBadge({ count }: { count: number }) {
 function Choice({ ctx, question, value, onChange }: { ctx: DecisionContext; question: LeverQuestion; value: Decision; onChange: (decision: Decision) => void }) {
   const chosen = question.options.find(o => o.value === leverValue(value, question.field));
   return (
-    <fieldset className="choice" disabled={question.frozen}>
+    <fieldset className="lever" disabled={question.frozen}>
       <legend>{question.kind === 'kekuatan' ? 'Kekuatan' : 'Pilihan kebijakan'}: {question.name}{question.frozen && <span className="frozen"> · dibekukan krisis tahun ini</span>}</legend>
       <div className="segmented">
         {question.options.map(option => (
@@ -30,23 +31,29 @@ function Choice({ ctx, question, value, onChange }: { ctx: DecisionContext; ques
   );
 }
 
-function CardOption({ card, checked, onChange, count, slot }: { card: CardView | null; checked: boolean; onChange: () => void; count: number; slot?: string }) {
+function CardOption({ card, checked, onChange, count, slot, exact = false }: { exact?: boolean; card: CardView | null; checked: boolean; onChange: () => void; count: number; slot?: string }) {
   const unplayable = !!card && !card.playable;
   return (
     <label className={`policy${checked ? ' on' : ''}${unplayable ? ' off' : ''}`}>
       <input type="radio" name="cardId" checked={checked} onChange={onChange} disabled={unplayable} />
       <span className="policy-body">
         <span className="policy-name">{slot && <span className="slot" aria-hidden="true">{slot}</span>}{card ? card.name : 'Tidak memainkan kartu'}<VoteBadge count={count} /></span>
-        {card && <span className="policy-desc">{card.description}</span>}
-        {card && (
+        {card?.description && <span className="policy-desc">{card.description}</span>}
+        {card?.gamble && ([['Kalau berhasil', card.gamble.berhasil], ['Kalau ketahuan', card.gamble.ketahuan]] as const).map(([when, effects]) => (
+          <span key={when} className="effects">
+            <span className="font-semibold">{when}:</span>
+            {effects.map(e => <span key={e.stat} className={`effect ${e.good ? 'up' : 'down'}`}>{e.label} {signed(e.amount)}</span>)}
+          </span>
+        ))}
+        {card && !card.gamble && (
           <span className="effects">
-            {card.effects.map(e => <span key={e.stat} className={`effect ${e.good ? 'up' : 'down'}`}>{e.label} {e.arrows}</span>)}
+            {card.effects.map(e => <span key={e.stat} className={`effect ${e.good ? 'up' : 'down'}`}>{e.label} {exact ? signed(e.amount) : e.arrows}</span>)}
           </span>
         )}
         {card && card.delayed.length > 0 && (
           <span className="effects">
             <span className="font-semibold">Tahun depan:</span>
-            {card.delayed.map(e => <span key={e.stat} className={`effect ${e.good ? 'up' : 'down'}`}>{e.label} {e.arrows}</span>)}
+            {card.delayed.map(e => <span key={e.stat} className={`effect ${e.good ? 'up' : 'down'}`}>{e.label} {exact ? signed(e.amount) : e.arrows}</span>)}
           </span>
         )}
         {card?.note && <span className="policy-note">{card.note}</span>}
@@ -65,7 +72,7 @@ export function DecisionForm({ ctx, value, onChange }: { ctx: DecisionContext; v
       <fieldset className="flex flex-col gap-3">
         <legend>{pemula ? 'Pilih respons timmu' : 'Kartu kebijakan'} <small className="text-muted">(satu)</small></legend>
         {ctx.hand.map((card, i) => (
-          <CardOption key={card.id} card={card} slot={pemula ? 'ABC'[i] : undefined} checked={value.cardId === card.id} onChange={() => pick(card.id)} count={votesFor(ctx, 'cardId', card.id)} />
+          <CardOption key={card.id} card={card} exact={pemula} slot={pemula ? 'ABC'[i] : undefined} checked={value.cardId === card.id} onChange={() => pick(card.id)} count={votesFor(ctx, 'cardId', card.id)} />
         ))}
         {!pemula && <CardOption card={null} checked={value.cardId === null} onChange={() => pick(null)} count={votesFor(ctx, 'cardId', null)} />}
       </fieldset>

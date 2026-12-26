@@ -1,5 +1,5 @@
 import { agendasForRole } from '../../engine/src/content/agendas';
-import { createGame, resolveYear, validateDecisions } from '../../engine/src/game';
+import { createGame, hasNegosiasi, resolveYear, validateDecisions } from '../../engine/src/game';
 import { TUTORIAL_CRISIS } from '../../engine/src/content/crises';
 import { checkPacts, emptyTally, PACT_TERMS, type PactTally, type PactTermId } from '../../engine/src/pacts';
 import { Rng } from '../../engine/src/rng';
@@ -32,6 +32,8 @@ export const STEP_MS: Partial<Record<YearStep, number>> = { rapat: 180_000, lobi
 export const TEMPO_FACTOR: Record<Tempo, number> = { normal: 1, santai: 1.5 };
 /** Year 0 practice: the same talking steps on shorter clocks (GDD, "Onboarding"). */
 export const PRACTICE_MS: Partial<Record<YearStep, number>> = { rapat: 90_000, lobi: 90_000, pengesahan: 40_000 };
+/** Extra Pengesahan time for each team without phones, whose choice the facilitator still has to enter. */
+export const OFFLINE_SEAL_MS = 30_000;
 /** Steps that end early once every team's spokesperson says the team is done. */
 export const READY_STEPS: YearStep[] = ['rapat', 'lobi'];
 /** Steps in which members may still change their proposal. */
@@ -325,6 +327,15 @@ export class Room {
     this.touch(now);
   }
 
+  /** A player gives the seat back before the game starts, so the phone can join under another name. */
+  leave(playerId: string, now: number): void {
+    this.requirePhase('gabung');
+    this.player(playerId);
+    this.s.players = this.s.players.filter(p => p.id !== playerId);
+    delete this.s.quiz[playerId];
+    this.touch(now);
+  }
+
   /** Random deals everyone afresh; balanced keeps current teams and only fills or evens them out. */
   assign(mode: AssignMode, seed: number, now: number): void {
     this.requirePhase('gabung');
@@ -433,7 +444,7 @@ export class Room {
     } else if (s.phase === 'tahun') {
       switch (s.step) {
         case 'krisis': this.enterStep('rapat', now); break;
-        case 'rapat': this.enterStep('lobi', now); break;
+        case 'rapat': this.enterStep(this.canNegotiate ? 'lobi' : 'pengesahan', now); break;
         case 'lobi':
           for (const pact of this.pactsThisYear()) if (pact.status === 'diajukan') pact.status = 'kedaluwarsa';
           this.enterStep('pengesahan', now);
@@ -483,8 +494,9 @@ export class Room {
     s.phase = 'tahun';
     if (practice) {
       s.practice = { game: s.game!, pacts: s.pacts, years: s.years, usedVariants: s.usedVariants };
-      // A throwaway country with the same starting board and a mild, rule-free crisis.
-      s.game = createGame({ seed: (s.seed ^ 0x5eed) >>> 0, firstCrisis: TUTORIAL_CRISIS.id, mode: s.options.mode, crisisPack: s.options.crisisPack });
+      // A throwaway country with the same starting board and a mild, rule-free crisis. Teams keep the
+      // missions they read in the briefing; the practice gets its own copy of the list.
+      s.game = createGame({ seed: (s.seed ^ 0x5eed) >>> 0, agendas: { ...s.game!.agendas }, firstCrisis: TUTORIAL_CRISIS.id, mode: s.options.mode, crisisPack: s.options.crisisPack });
       s.pacts = [];
       s.years = [];
       s.usedVariants = [...s.usedVariants];
@@ -507,6 +519,11 @@ export class Room {
     this.touch(now);
   }
 
+  /** Whether this year has a Negosiasi: the rules allow it, and at least two teams have a phone to deal with. */
+  get canNegotiate(): boolean {
+    return !!this.s.game && hasNegosiasi(this.s.game) && ROLES.length - this.s.offlineRoles.length >= 2;
+  }
+
   private enterStep(step: YearStep, now: number): void {
     this.s.step = step;
     if (step === 'krisis') {
@@ -514,7 +531,9 @@ export class Room {
       this.s.locked = {};
     }
     this.s.ready = {};
-    this.setTimer((this.s.practice ? PRACTICE_MS : STEP_MS)[step] ?? null, now);
+    const ms = (this.s.practice ? PRACTICE_MS : STEP_MS)[step] ?? null;
+    const toEnter = step === 'pengesahan' ? this.s.offlineRoles.filter(r => !this.s.locked[r]).length : 0;
+    this.setTimer(ms === null ? null : ms + toEnter * OFFLINE_SEAL_MS, now);
   }
 
   /** Starts the clock for a new phase or step; null leaves it untimed, waiting for the facilitator. */

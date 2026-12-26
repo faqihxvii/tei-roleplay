@@ -161,7 +161,7 @@ export const HEADLINES: Record<HeadlineTag, string[]> = {
     'Menteri Keuangan Mulai Mengecek Saldo Sebelum Tidur',
     'Anggaran Darurat Habis untuk Rapat Membahas Anggaran Darurat',
     'Negara Masuk Mode Hemat: Proyek Ditunda, Rapat Tetap Jalan',
-    'Kas Tinggal Sedikit; Tahun Depan Belanja Sosial Terpaksa Dipotong Setengah',
+    'Kas Tinggal Sedikit; Rapat Penghematan Digelar di Hotel Paling Mahal',
     'Bendahara Negara Membuka Celengan Darurat yang Ternyata Sudah Dibuka Tahun Lalu',
     'Kas Menipis, Pemerintah Melirik Mesin Cetak, Bank Sentral Pura-pura Tidak Lihat',
     'Tagihan Rutin Datang Tepat Waktu, Pemasukan Tidak',
@@ -267,9 +267,9 @@ export const HEADLINES: Record<HeadlineTag, string[]> = {
     'Video Lima Belas Detik Mengalahkan Laporan Seratus Halaman',
   ],
   investasi: [
-    'Pabrik Baru Dibangun; Lowongannya Dijanjikan Tahun Depan, Spanduknya Dipasang Hari Ini',
+    'Pabrik Baru Dibangun; Lowongannya Masih Dijanjikan, Spanduknya Dipasang Hari Ini',
     'Investasi Masuk: Peletakan Batu Pertama Meriah, Batu Kedua Masih Mencari Sponsor',
-    'Modal Ditanam Hari Ini, Panen Tahun Depan, Syarat Pelamar: Pengalaman Sepuluh Tahun',
+    'Modal Ditanam, Lowongan Dibuka, Syarat Pelamar: Pengalaman Sepuluh Tahun',
     'Pengusaha Memilih Bangun Pabrik daripada Beli Kapal Pesiar; Ekonom Terharu Sampai Menangis',
     'Spanduk "Segera Dibuka" Sudah Lebih Tua dari Karyawan Pertamanya',
     'Mesin Canggih Datang; Pekerja Berdoa Mesinnya Masih Butuh Seseorang untuk Menyalakan',
@@ -277,9 +277,9 @@ export const HEADLINES: Record<HeadlineTag, string[]> = {
     'Proyek Pabrik Disetujui; Warga Sekitar Kebagian Debu Lebih Dulu daripada Lowongan',
   ],
   infrastruktur: [
-    'Proyek Jalan Dimulai; Macetnya Hadir Lebih Dulu, Jalannya Menyusul Tahun Depan',
+    'Proyek Jalan Dimulai; Macetnya Hadir Lebih Dulu, Jalannya Menyusul Belakangan',
     'Pita Digunting Meriah, Jembatan Belum Tersambung ke Seberang',
-    'Jalan Tol Baru: Manfaatnya Datang Tahun Depan, Tagihannya Datang Kemarin',
+    'Jalan Tol Baru: Manfaatnya Datang Pelan-pelan, Tagihannya Datang Kemarin',
     'Proyek Mercusuar Diresmikan dengan Pita Paling Panjang dan Anggaran Paling Kabur',
     'Beton Dituang Hari Ini, Kas Negara Ikut Mengeras Jadi Nol',
     'Infrastruktur Dikebut Menjelang Peresmian; Kualitasnya Menyusul Kalau Sempat',
@@ -298,7 +298,7 @@ export const HEADLINES: Record<HeadlineTag, string[]> = {
   ],
   subsidi: [
     'Subsidi Menahan Harga; Kas Negara yang Menahan Sakit Sambil Tersenyum Paksa',
-    'Harga di Pom Bensin Tetap, Tagihan Negara Menggunung di Balik Layar',
+    'Harga di Etalase Tetap, Tagihan Negara Menggunung di Balik Layar',
     'Subsidi Paling Dinikmati Pemilik Mobil Paling Besar; Pemilik Sepeda Mengucapkan Selamat',
     'Subsidi Menenangkan Pasar Hari Ini, Menggerogoti Kas Besok, Disalahkan Lusa',
     'Pemerintah Menahan Harga dengan Uang yang Tidak Pernah Ada',
@@ -329,7 +329,7 @@ export const HEADLINES: Record<HeadlineTag, string[]> = {
   kepercayaan_naik: [
     'Survei: Warga Mulai Percaya Lagi; Pemerintah Curiga Surveinya Salah Hitung',
     'Kepercayaan Publik Naik; Baliho Terima Kasih Langsung Dipasang Pakai Uang Rakyat',
-    'Pemerintah Menepati Janji; Warga Panik, Mengira Ada Pemilu Mendadak',
+    'Pemerintah Tiba-tiba Rajin; Warga Panik, Mengira Ada Pemilu Mendadak',
     'Kepercayaan Pulih Pelan-pelan, Seperti Sinyal di Puncak Gunung saat Hujan',
     'Kebijakan Masuk Akal Disambut Tepuk Tangan Ragu-ragu dan Banyak Tangkapan Layar',
     'Rapor Pemerintah Membaik; Rakyat Sebagai Wali Kelas Masih Menahan Tanda Tangan',
@@ -349,12 +349,12 @@ export const HEADLINES: Record<HeadlineTag, string[]> = {
   tenang: [
     'Tahun Tanpa Drama; Pengamat Ekonomi Terpaksa Mengomentari Cuaca',
     'Rapat Kabinet Selesai Tepat Waktu untuk Pertama Kalinya; Tiga Menteri Bingung Mau Ke Mana',
-    'Tidak Ada Krisis; Wartawan Harian TEI Dialihtugaskan Meliput Lomba Kucing Gemuk',
+    'Krisis Lewat Tanpa Korban Jabatan; Wartawan Dialihtugaskan Meliput Lomba Kucing Gemuk',
     'Ekonomi Stabil; Para Peramal Krisis Kecewa Ramalannya Tidak Laku',
     'Indikator Bergerak Pelan dan Tertib, Mirip Antrean yang Sudah Diberi Nomor',
-    'Tidak Ada Bencana; Lima Pihak Mengklaim Itu Berkat Doa Masing-masing',
+    'Negara Selamat Tahun Ini; Lima Pihak Mengklaim Itu Berkat Doa Masing-masing',
     'Tahun yang Membosankan; Sejarawan Ekonomi Memohon Agar Tidak Terjadi Lagi',
-    'Halaman Depan Kosong Berita Buruk; Redaksi Mengisinya dengan Resep Sayur Asem',
+    'Berita Buruk Berkurang Satu; Redaksi Mengisi Tempatnya dengan Resep Sayur Asem',
   ],
 };
 
@@ -400,7 +400,7 @@ export const VOICES: Record<Archetype, { who: string; watches: 'harga' | 'kerja'
     who: 'Mas Dedi, pengemudi ojek daring',
     watches: 'kerja',
     lines: {
-      aman: ['Orderan lancar. Kantor ramai, makan siang ramai. Bonus dari aplikasi tetap sepi.', 'Narik setengah hari sudah cukup. Setengah hari sisanya dipakai antre bensin.'],
+      aman: ['Orderan lancar. Kantor ramai, makan siang ramai. Bonus dari aplikasi tetap sepi.', 'Narik setengah hari sudah cukup. Setengah hari sisanya dipakai antre servis motor.'],
       bahaya: ['Teman-teman yang kena PHK sekarang jadi ojol semua. Orderannya dibagi rame-rame.', 'Aplikasi saya nyala dari subuh, yang order cuma ibu sendiri.'],
       kolaps: ['Bensin tidak terbeli, motor saya parkir. Aplikasinya masih nyala, buat hiburan.'],
     },

@@ -137,11 +137,11 @@ export const SPIN: Record<HeadlineTag, { account: AccountId; lines: [string, str
     'Kami mohon maaf jika ada yang tersinggung. Kami tidak mohon maaf atas yang membuat tersinggung.',
   ] },
   investasi: { account: 'asosiasi', lines: [
-    'Investasi pabrik baru adalah bukti kepercayaan kami pada negeri ini. Kepercayaan ini akan cair menjadi keuntungan tahun depan, untuk kami.',
+    'Investasi pabrik baru adalah bukti kepercayaan kami pada negeri ini. Kepercayaan ini akan cair menjadi keuntungan, untuk kami.',
     'Kami membuka lapangan kerja baru. Lowongannya terbatas, syaratnya pengalaman sepuluh tahun untuk umur dua puluh.',
   ] },
   infrastruktur: { account: 'menteri', lines: [
-    'Jalan dibangun hari ini, manfaatnya dirasakan tahun depan, pitanya kami gunting hari ini juga. Itu namanya visi.',
+    'Jalan dibangun hari ini, manfaatnya dirasakan nanti, pitanya kami gunting hari ini juga. Itu namanya visi.',
     'Proyek ini mahal karena berkualitas. Kualitasnya bisa dilihat dari jumlah baliho peresmiannya.',
   ] },
   bansos: { account: 'menteri', lines: [

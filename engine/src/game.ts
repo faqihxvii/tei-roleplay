@@ -5,7 +5,7 @@ import { Rng } from './rng';
 import { RULES } from './rules';
 import {
   ROLES,
-  type AgendaId, type Collapse, type Delta, type Effects, type GameMode, type GameState, type Lever,
+  type AgendaId, type Collapse, type DelayedEffect, type Delta, type Effects, type GameMode, type GameState, type Lever,
   type PolicyCard, type Role, type Stat, type Stats, type YearDecisions,
 } from './types';
 
@@ -41,6 +41,28 @@ export interface CreateGameOptions {
 }
 
 export const isPemula = (state: GameState) => state.mode === 'pemula';
+
+/** Whether teams negotiate this year: always in Lanjutan, from year 2 in Pemula. */
+export const hasNegosiasi = (state: GameState) => !isPemula(state) || state.year >= RULES.pemulaBertahap.negosiasi;
+
+/** Before Pemula introduces waiting, everything a response does lands in the year it is chosen. */
+const landsAtOnce = (state: GameState) => isPemula(state) && state.year < RULES.pemulaBertahap.efekTertunda;
+
+/** What a card does this year and later, with the crisis rule, austerity and Suara Publik (`viral`) already worked in. */
+export function cardEffects(state: GameState, card: PolicyCard, viral = false): { now: Effects; later: DelayedEffect[] } {
+  const modifier = getCrisis(state.crisisId).modifier;
+  let factor = 1;
+  if (modifier.kind === 'scaleTag' && card.tags.includes(modifier.tag)) factor *= modifier.factor;
+  if (state.austerity && card.tags.includes('belanja')) factor *= 0.5;
+
+  const printed = { ...card.effects };
+  if (viral && printed.kepercayaan) printed.kepercayaan *= 2;
+  const now = { ...scaleEffects(printed, factor) };
+  const later = (card.delayed ?? []).map(d => ({ inYears: d.inYears, effects: scaleEffects(d.effects, factor) }));
+  if (!landsAtOnce(state)) return { now, later };
+  for (const { effects } of later) for (const [stat, amount] of Object.entries(effects)) now[stat as Stat] = (now[stat as Stat] ?? 0) + amount;
+  return { now, later: [] };
+}
 
 export interface ResolveOptions {
   /**
@@ -189,7 +211,7 @@ export function resolveYear(state: GameState, decisions: YearDecisions, options:
   // 2. Card effects, all at once.
   const investigated = masyarakatCard?.tags.includes('investigasi') ?? false;
   if (investigated && s.lobiTersembunyi === s.year - 1) {
-    add({ modal: -3, kepercayaan: -2, keresahan: 1 }, 'lobi:terbongkarSusulan');
+    add(RULES.suap.ketahuanSusulan, 'lobi:terbongkarSusulan');
     s.counters.lobiAman--;
     s.counters.lobiDibongkarWarga++;
     events.push('Investigasi warga membongkar Lobi tahun lalu');
@@ -199,17 +221,10 @@ export function resolveYear(state: GameState, decisions: YearDecisions, options:
     const card = cardOrNull(decisions[role].cardId);
     if (!card || cancelledCards.has(card.id)) continue;
 
-    let factor = 1;
-    if (modifier.kind === 'scaleTag' && card.tags.includes(modifier.tag)) factor *= modifier.factor;
-    if (s.austerity && card.tags.includes('belanja')) factor *= 0.5;
-
-    const effects = { ...card.effects };
-    if (decisions.masyarakat.viral === role && effects.kepercayaan) effects.kepercayaan *= 2;
+    const { now: effects, later } = cardEffects(s, card, decisions.masyarakat.viral === role);
     const cause = `kartu:${card.id}`;
-    add(effects, cause, factor);
-    for (const delayed of card.delayed ?? []) {
-      s.pipeline.push({ dueYear: s.year + delayed.inYears, effects: scaleEffects(delayed.effects, factor), cause });
-    }
+    add(effects, cause);
+    for (const delayed of later) s.pipeline.push({ dueYear: s.year + delayed.inYears, effects: delayed.effects, cause });
 
     if (card.tags.includes('infrastruktur')) s.counters.infrastruktur++;
     if (card.tags.includes('investasi')) s.counters.investasi++;
@@ -220,11 +235,11 @@ export function resolveYear(state: GameState, decisions: YearDecisions, options:
       s.counters.lobiDimainkan++;
       const exposedByMedia = !preview && rng.next() < RULES.lobiMediaChance;
       if (investigated || exposedByMedia) {
-        add({ modal: -2, kepercayaan: -2, keresahan: 1 }, 'lobi:terbongkar');
+        add(RULES.suap.ketahuan, 'lobi:terbongkar');
         if (investigated) s.counters.lobiDibongkarWarga++;
         events.push(investigated ? 'Lobi dibongkar warga' : 'Lobi dibongkar media');
       } else {
-        add({ modal: 3, kas: -2 }, 'lobi:berhasil');
+        add(RULES.suap.berhasil, 'lobi:berhasil');
         s.counters.lobiAman++;
         s.lobiTersembunyi = s.year;
       }
@@ -277,8 +292,8 @@ export function resolveYear(state: GameState, decisions: YearDecisions, options:
   // 5. System rules, read from the state after steps 1-4.
   const systemDeltas: Delta[] = [];
   if (modifier.kind === 'endOfYear') systemDeltas.push(...toDeltas(modifier.effects, `krisis:${crisis.id}`));
-  // Pemula has no tax lever to pay the fixed yearly cost, so it starts with the escalation in year 3.
-  if (RULES.bebanRutinKas && (!isPemula(s) || s.year >= RULES.eskalasiKrisisMulaiTahun)) systemDeltas.push({ stat: 'kas', amount: -RULES.bebanRutinKas, cause: 'sistem:bebanRutin' });
+  // Pemula has no tax lever to pay a fixed yearly cost, and beginners cannot plan for a bill no card names.
+  if (RULES.bebanRutinKas && !isPemula(s)) systemDeltas.push({ stat: 'kas', amount: -RULES.bebanRutinKas, cause: 'sistem:bebanRutin' });
   const st = s.stats;
   if (s.bunga < RULES.inflasiBawaanDiBawahBunga) systemDeltas.push({ stat: 'harga', amount: 1, cause: 'sistem:inflasiBawaan' });
   const laba = Math.floor(st.kerja / RULES.labaUsahaPembagi);
@@ -294,7 +309,7 @@ export function resolveYear(state: GameState, decisions: YearDecisions, options:
   deltas.push(...systemDeltas);
 
   // 6. Year-end bookkeeping and the single collapse check.
-  s.austerity = s.stats.kas <= 2;
+  s.austerity = !isPemula(s) && s.stats.kas <= 2;
   if (s.stats.harga >= 7) s.counters.hargaPernahBahaya = true;
   if (s.stats.kerja <= 5) s.counters.kerjaPernahRendah = true;
   s.collapses = checkCollapses(s.stats);

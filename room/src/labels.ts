@@ -1,4 +1,5 @@
 import { getCrisis } from '../../engine/src/content/crises';
+import { plainName } from '../../engine/src/content/plain';
 import { getCard } from '../../engine/src/content/policies';
 import { ROLE_LABEL } from '../../engine/src/content/roles';
 import { INDICATORS, type Decision, type Delta, type Indicator, type Role, type Stat, type YearDecisions } from '../../engine/src/types';
@@ -25,6 +26,9 @@ export const OWN_RESOURCE: Record<Role, Stat | null> = {
   buruh: 'solidaritas',
   masyarakat: 'tabungan',
 };
+
+/** What screens call a card: a Pemula response by its plain name, a Lanjutan card by its own. */
+export const cardLabel = (id: string) => plainName(id) ?? getCard(id).name;
 
 export const isIndicator = (stat: Stat): stat is Indicator => (INDICATORS as readonly string[]).includes(stat);
 
@@ -61,10 +65,7 @@ export function causeLabel(cause: string, decisions?: YearDecisions): string {
   const [kind, id = ''] = cause.split(':');
   switch (kind) {
     case 'krisis': return `Krisis: ${getCrisis(id).title}`;
-    case 'kartu': {
-      const card = getCard(id);
-      return `${ROLE_LABEL[card.role]}: ${card.name}`;
-    }
+    case 'kartu': return `${ROLE_LABEL[getCard(id).role]}: ${cardLabel(id)}`;
     case 'kekuatan': return id === 'mogok' ? 'Serikat Buruh mogok' : 'Bank Sentral menolak Cetak Uang';
     case 'lobi':
       if (id === 'berhasil') return 'Lobi Pengusaha lolos';
@@ -89,10 +90,10 @@ export function causeLabel(cause: string, decisions?: YearDecisions): string {
   }
 }
 
-/** One line per choice, as the class sees it during the reveal. Pemula has no levers, so only its card. */
+/** One line per choice, as the class sees it during the reveal. Pemula has no levers, so only its response's plain name. */
 export function describeDecision(decision: Decision, bunga: number, pemula: boolean): string[] {
-  const lines: string[] = [decision.cardId ? `Kartu: ${getCard(decision.cardId).name}` : 'Tidak memainkan kartu'];
-  if (pemula) return lines;
+  if (pemula) return [decision.cardId ? cardLabel(decision.cardId) : 'Tidak memilih apa-apa'];
+  const lines: string[] = [decision.cardId ? `Kartu: ${cardLabel(decision.cardId)}` : 'Tidak memainkan kartu'];
   switch (decision.role) {
     case 'pemerintah':
       lines.push(decision.pajak === 1 ? 'Pajak naik' : decision.pajak === -1 ? 'Pajak turun' : 'Pajak tetap');

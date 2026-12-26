@@ -65,7 +65,7 @@
 
   /* ---------- fields and choices ---------- */
   .field { display: flex; flex-direction: column; gap: var(--spacing-1_5); font-weight: var(--font-weight-bold); }
-  .field small { font-weight: var(--font-weight-regular); }
+  .field small { font-size: var(--text-xs); font-weight: var(--font-weight-regular); }
   .field input, .field select, .field textarea { min-height: var(--spacing-control); padding: var(--spacing-2) var(--spacing-4); border: var(--border-strong); border-radius: var(--radius-control); background: var(--color-surface); color: var(--color-ink); font-weight: var(--font-weight-regular); }
   .field input { min-height: var(--spacing-button); font-size: var(--text-md); }
   .field textarea { min-height: var(--spacing-16); resize: vertical; }
@@ -275,6 +275,8 @@
   /* ---------- news and bubbles (Harian.tsx) ---------- */
   .harian { display: flex; flex-direction: column; overflow: hidden; border: var(--border-strong); border-radius: var(--radius-card); background: var(--color-surface); }
   /* Inside the card the photo loses the printed paper's frame. */
+  .fp-photo.loading img { background: var(--color-inverse); color: transparent; }
+  .fp-photo.loading figcaption { visibility: hidden; }
   .harian .fp-photo { position: relative; margin: 0; padding: 0; border: none; }
   .harian .fp-photo img { display: block; width: 100%; height: 11.5rem; object-fit: cover; }
   .harian .fp-photo figcaption { position: absolute; right: var(--spacing-2); bottom: var(--spacing-2); max-width: 80%; padding: var(--spacing-0) var(--spacing-2); border-radius: var(--radius-full); background: var(--color-surface); color: var(--color-ink); font-size: var(--text-2xs); }
@@ -292,9 +294,9 @@
 
   /* ---------- live reactions: the phone's four buttons ---------- */
   .reaction-bar { display: flex; justify-content: space-between; gap: var(--spacing-2); }
-  .reaction-btn { flex: 1; min-height: var(--spacing-12); border: var(--border-strong); border-radius: var(--radius-control); background: var(--color-surface); font-size: var(--text-lg); cursor: pointer; }
+  .reaction-btn { flex: 1; min-height: var(--spacing-control); border: var(--border-strong); border-radius: var(--radius-control); background: var(--color-surface); font-size: var(--text-lg); cursor: pointer; }
   .reaction-btn:active { transform: scale(0.92); background: var(--color-highlight); }
-  .reaction-btn:disabled { cursor: default; }
+  .reaction-btn:disabled { opacity: 0.45; cursor: default; }
 
   /* ---------- glossary: tap a term ---------- */
   .term-wrap { position: relative; display: inline; }

@@ -36,7 +36,7 @@ npm run lint      # pemeriksaan tipe (strict) dan ESLint
 npm test          # engine, server ruangan, dan audio/UI
 npm run sim       # simulasi bot untuk balancing
 npm run print-kit # kit cetak PDF (butuh Chromium)
-npm run room:e2e  # satu permainan penuh di browser (butuh server dan klien berjalan)
+npm run room:e2e  # satu permainan penuh di browser (butuh server dan klien berjalan); TEI_MODE=lanjutan untuk Lanjutan
 ```
 
 GitHub Actions (`.github/workflows/ci.yml`) menjalankan lint, tes, dan build di setiap PR dan push ke `main`, lalu memainkan satu permainan penuh di Chromium terhadap build produksi. Setiap run memakai permainan acak baru, jadi krisis dan pilihan kebijakan yang dibekukan ikut teruji dari waktu ke waktu. Dependabot mengusulkan pembaruan dependensi sebulan sekali.
@@ -46,4 +46,4 @@ GitHub Actions (`.github/workflows/ci.yml`) menjalankan lint, tes, dan build di 
 - `engine/`: aturan permainan murni dan konten (krisis, kebijakan, agenda, kesepakatan). Dipakai server dan simulator.
 - `room/`: server ruangan otoritatif, dengan Express dan WebSocket.
 - `web/`: klien React untuk HP (`/`) dan layar utama (`/host`). Sistem desain: Tailwind CSS v4 dengan tema TEI tertutup dan Radix UI untuk komponen interaktif (lihat `docs/art-audio.md`).
-- `docs/`: brief art dan audio.
+- `docs/`: brief art dan audio, panduan paket krisis bulanan, kredit foto, dan uji beban.

@@ -1,7 +1,7 @@
-/** The game in three steps, for a player who has not seen a year yet. */
-export function HowToPlay({ pemula }: { pemula: boolean }) {
+/** Lanjutan in three steps, for a player who has not seen a year yet. Pemula teaches these on the screens themselves. */
+export function HowToPlay() {
   const steps = [
-    ['Rapat dengan timmu', pemula ? 'Setiap krisis punya tiga pilihan. Pilih satu di HP.' : 'Pilih kartu kebijakan dan langkah timmu di HP.'],
+    ['Rapat dengan timmu', 'Pilih kartu kebijakan dan langkah timmu di HP.'],
     ['Negosiasi dengan tim lain', 'Buat kesepakatan. Tepati janji +1 poin, ingkar −1 poin.'],
     ['Jaga negara tetap hidup', 'Sambil itu, kejar agenda rahasia timmu diam-diam.'],
   ];

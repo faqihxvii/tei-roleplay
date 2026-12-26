@@ -64,7 +64,7 @@ export function SentScreen({ view, send, mine, state, onChange, onRetry }: {
       )}
     >
       <SlideIn className="flex grow flex-col gap-4">
-        <FaceCard role={ctx.role} expression="senang"><DecisionLines rows={rows} onChange={pemula ? undefined : onChange} /></FaceCard>
+        <FaceCard role={ctx.role} expression="senang"><DecisionLines rows={rows} plain={ctx.mode === 'pemula'} onChange={pemula ? undefined : onChange} /></FaceCard>
         {ctx.members > 1 && <TeamVotes view={view} rows={rows} />}
       </SlideIn>
     </Screen>
@@ -75,6 +75,17 @@ export function SentScreen({ view, send, mine, state, onChange, onRetry }: {
 function TeamVotes({ view, rows }: { view: PlayerView; rows: DecisionRow[] }) {
   const ctx = view.decision!;
   const differs = rows.some(r => r.leading);
+  const jubir = view.team!.spokesperson;
+  if (ctx.mode === 'pemula') {
+    return (
+      <div className="card" role="status">
+        <p className="text-md"><strong>{ctx.proposers} dari {ctx.members}</strong> sudah memilih.</p>
+        <VoteDots done={ctx.proposers} all={ctx.members} />
+        {differs && <p>Suara terbanyak: <strong>{rows[0]!.leading!.label}</strong>. Bahas dulu bersama.</p>}
+        <p>{view.me.isSpokesperson ? 'Kamu' : `Jubir${jubir ? ` (${jubir})` : ''}`} nanti mengesahkan suara terbanyak.</p>
+      </div>
+    );
+  }
   return (
     <div className="card" role="status">
       <p className="text-md"><strong>{ctx.proposers} dari {ctx.members}</strong> anggota timmu sudah memilih.</p>
@@ -91,14 +102,14 @@ function VoteDots({ done, all }: { done: number; all: number }) {
 }
 
 /** A decision in lines. With `onChange`, each line can be changed on its own. */
-function DecisionLines({ rows, onChange }: { rows: DecisionRow[]; onChange?: (field: string) => void }) {
+function DecisionLines({ rows, plain, onChange }: { rows: DecisionRow[]; plain: boolean; onChange?: (field: string) => void }) {
   const lines = rows.map((r, i) => (
     <li key={r.field}>
       <div className="flex-1">
-        <p className="kicker">{r.name}</p>
+        {!plain && <p className="kicker">{r.name}</p>}
         <p className={i === 0 ? 'card-title' : 'text-md font-bold'}>{r.label}</p>
         {r.frozen && <p className="text-xs">Dikunci krisis tahun ini</p>}
-        {r.leading && <p className="text-xs">Suara terbanyak: <strong>{r.leading.label}</strong> ({r.leading.votes} suara)</p>}
+        {!plain && r.leading && <p className="text-xs">Suara terbanyak: <strong>{r.leading.label}</strong> ({r.leading.votes} suara)</p>}
       </div>
       {onChange && !r.frozen && <button type="button" className="btn small" aria-label={`Ubah ${r.name.toLowerCase()}`} onClick={() => onChange(r.field)}>Ubah</button>}
     </li>

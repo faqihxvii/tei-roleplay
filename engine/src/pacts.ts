@@ -1,3 +1,4 @@
+import { plainName } from './content/plain';
 import { getCard, responseCardId, responseSlotOf, type ResponseSlot } from './content/policies';
 import { ROLE_LABEL } from './content/roles';
 import { ROLES, type Decision, type GameMode, type Role, type Tag, type YearDecisions } from './types';
@@ -58,12 +59,13 @@ export const PACT_TERMS: Record<PactTermId, PactTerm> = {
   ...Object.fromEntries(Object.entries(LANJUTAN_TERMS).map(([id, term]) => [id, { ...term, mode: 'lanjutan' as const }])) as Record<Exclude<PactTermId, SlotTermId>, PactTerm>,
 };
 
-/** A term as players read it; a Pemula term names the response it stands for in that year's crisis. */
+/** A term as players read it; a Pemula term gives the plain name of the response it stands for in that year's crisis. */
 export function pactTermText(id: PactTermId, crisisId: string | null): string {
   const term = PACT_TERMS[id];
   if (!term.slot || !crisisId) return term.text;
   try {
-    return `${ROLE_LABEL[term.role]} memilih "${getCard(responseCardId(crisisId, term.role, term.slot)).name}"`;
+    const id = responseCardId(crisisId, term.role, term.slot);
+    return `${ROLE_LABEL[term.role]} memilih "${plainName(id) ?? getCard(id).name}"`;
   } catch {
     return term.text;
   }

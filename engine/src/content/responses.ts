@@ -35,7 +35,7 @@ export const RESPONSES: Record<string, ResponseSet> = {
     ],
     pengusaha: [
       { name: 'Jual Beras Murah Kemasan Kecil', description: 'Laku keras, untung tipis, warga senang.', effects: { harga: -1, modal: -1, kepercayaan: 1 } },
-      { name: 'Investasi Penggilingan Modern', description: 'Modal keluar sekarang, beras lebih murah tahun depan.', effects: { modal: -2 }, delayed: [{ inYears: 1, effects: { harga: -1, kerja: 1, modal: 3 } }], tags: ['investasi'] },
+      { name: 'Investasi Penggilingan Modern', description: 'Modal keluar sekarang, beras lebih murah.', effects: { modal: -2 }, delayed: [{ inYears: 1, effects: { harga: -1, kerja: 1, modal: 3 } }], tags: ['investasi'] },
       { name: 'Timbun Stok Tunggu Mahal', description: 'Gudang penuh, harga naik, nurani kosong.', effects: { modal: 3, harga: 1, kepercayaan: -1 } },
     ],
     buruh: [
@@ -52,7 +52,7 @@ export const RESPONSES: Record<string, ResponseSet> = {
   pupuk: {
     pemerintah: [
       { name: 'Bagikan Pupuk Gratis Pakai KTP', description: 'Petani lega, antrean mengular, kas menipis.', effects: { kepercayaan: 1, harga: -1, kas: -2 }, tags: ['belanja', 'subsidi'] },
-      { name: 'Gudang Pupuk di Tiap Kecamatan', description: 'Jalur distribusi pendek, calo kehilangan lapak tahun depan.', effects: { kas: -2 }, delayed: [{ inYears: 1, effects: { harga: -1, kepercayaan: 1 } }], tags: ['belanja', 'infrastruktur'] },
+      { name: 'Gudang Pupuk di Tiap Kecamatan', description: 'Jalur distribusi pendek, calo kehilangan lapak.', effects: { kas: -2 }, delayed: [{ inYears: 1, effects: { harga: -1, kepercayaan: 1 } }], tags: ['belanja', 'infrastruktur'] },
       { name: 'Bentuk Tim Investigasi Internal', description: 'Timnya rapat di hotel. Hasilnya: rapat lagi.', effects: { kas: 1, kepercayaan: -1, keresahan: 1 } },
     ],
     bankSentral: [
@@ -79,17 +79,17 @@ export const RESPONSES: Record<string, ResponseSet> = {
   minyak: {
     pemerintah: [
       { name: 'Tahan Harga Bensin Mati-matian', description: 'Harga tenang, kas negara jadi ember bocor.', effects: { harga: -1, keresahan: -1, kas: -2 }, tags: ['belanja', 'subsidi'] },
-      { name: 'Bangun Transportasi Umum', description: 'Bus listrik dan rel baru, warga tidak bergantung bensin tahun depan.', effects: { kas: -2 }, delayed: [{ inYears: 1, effects: { kerja: 1, harga: -1 } }], tags: ['belanja', 'infrastruktur'] },
+      { name: 'Bangun Transportasi Umum', description: 'Bus listrik dan rel baru, warga tidak bergantung bensin.', effects: { kas: -2 }, delayed: [{ inYears: 1, effects: { kerja: 1, harga: -1 } }], tags: ['belanja', 'infrastruktur'] },
       { name: 'Naikkan Harga BBM Tengah Malam', description: 'Kas selamat, warga bangun dengan kejutan.', effects: { kas: 2, harga: 1, kepercayaan: -1 } },
     ],
     bankSentral: [
       { name: 'Naikkan Bunga Redam Inflasi', description: 'Harga diredam, cicilan motor warga ikut naik.', effects: { harga: -1, kerja: -1, kredibilitas: 1 } },
       { name: 'Jelaskan Arah Kebijakan Terbuka', description: 'Pasar paham rencananya, kepanikan reda.', effects: { keresahan: -1, kredibilitas: 1, modal: -1 } },
-      { name: 'Longgarkan Kredit Biar Ramai', description: 'Ekonomi hangat sebentar, inflasi menyusul tahun depan.', effects: { kerja: 1 }, delayed: [{ inYears: 1, effects: { harga: 1 } }] },
+      { name: 'Longgarkan Kredit Biar Ramai', description: 'Ekonomi hangat sebentar, inflasi menyusul.', effects: { kerja: 1 }, delayed: [{ inYears: 1, effects: { harga: 1 } }] },
     ],
     pengusaha: [
       { name: 'Serap Kenaikan Ongkos Kirim', description: 'Harga barang tetap, keuntungan dikorbankan.', effects: { harga: -1, modal: -2, kepercayaan: 1 } },
-      { name: 'Investasi Armada Listrik', description: 'Mahal sekarang, ongkos bensin hilang tahun depan.', effects: { modal: -2 }, delayed: [{ inYears: 1, effects: { kerja: 1, modal: 3 } }], tags: ['investasi'] },
+      { name: 'Investasi Armada Listrik', description: 'Mahal sekarang, ongkos bensin hilang.', effects: { modal: -2 }, delayed: [{ inYears: 1, effects: { kerja: 1, modal: 3 } }], tags: ['investasi'] },
       { name: 'Naikkan Harga, Salahkan Minyak', description: 'Minyak naik sedikit, harga naik banyak.', effects: { modal: 3, harga: 1, kepercayaan: -1 } },
     ],
     buruh: [
@@ -116,7 +116,7 @@ export const RESPONSES: Record<string, ResponseSet> = {
     ],
     pengusaha: [
       { name: 'Sewa Genset, Pabrik Jalan Terus', description: 'Pekerja aman, ongkos solar memakan untung.', effects: { kerja: 1, modal: -2 } },
-      { name: 'Investasi Atap Surya Pabrik', description: 'Panel dipasang sekarang, tagihan listrik hilang tahun depan.', effects: { modal: -2 }, delayed: [{ inYears: 1, effects: { kerja: 1, modal: 3 } }], tags: ['investasi'] },
+      { name: 'Investasi Atap Surya Pabrik', description: 'Panel dipasang sekarang, tagihan listrik hilang.', effects: { modal: -2 }, delayed: [{ inYears: 1, effects: { kerja: 1, modal: 3 } }], tags: ['investasi'] },
       { name: 'Hentikan Sif Malam Tanpa Gaji', description: 'Ongkos turun, buruh pulang dengan tangan kosong.', effects: { modal: 2, kerja: -1, keresahan: 1 } },
     ],
     buruh: [
@@ -143,7 +143,7 @@ export const RESPONSES: Record<string, ResponseSet> = {
     ],
     pengusaha: [
       { name: 'Ganti Asuransi Karyawan Sendiri', description: 'Karyawan tetap terlindungi, perusahaan menanggung biaya.', effects: { kepercayaan: 1, modal: -2, keresahan: -1 } },
-      { name: 'Investasi di Usaha Riil', description: 'Uang pindah dari saham ke pabrik, pekerjaan tumbuh tahun depan.', effects: { modal: -2 }, delayed: [{ inYears: 1, effects: { kerja: 1, modal: 3 } }], tags: ['investasi'] },
+      { name: 'Investasi di Usaha Riil', description: 'Uang pindah dari saham ke pabrik, pekerjaan tumbuh.', effects: { modal: -2 }, delayed: [{ inYears: 1, effects: { kerja: 1, modal: 3 } }], tags: ['investasi'] },
       { name: 'Borong Aset Asuransi Murah', description: 'Gedung kantor dijual murah, siapa cepat dia kaya.', effects: { modal: 3, kepercayaan: -1, keresahan: 1 } },
     ],
     buruh: [
@@ -170,7 +170,7 @@ export const RESPONSES: Record<string, ResponseSet> = {
     ],
     pengusaha: [
       { name: 'Pinjaman Darurat untuk Karyawan', description: 'Karyawan tidak lari ke pinjol, kas perusahaan tertahan.', effects: { keresahan: -1, modal: -2, kepercayaan: 1 } },
-      { name: 'Investasi Fintech Legal', description: 'Pinjaman resmi yang jujur, untung datang tahun depan.', effects: { modal: -2 }, delayed: [{ inYears: 1, effects: { kerja: 1, modal: 3 } }], tags: ['investasi'] },
+      { name: 'Investasi Fintech Legal', description: 'Pinjaman resmi yang jujur, untung datang.', effects: { modal: -2 }, delayed: [{ inYears: 1, effects: { kerja: 1, modal: 3 } }], tags: ['investasi'] },
       { name: 'Pasang Iklan Pinjol di Gerai', description: 'Uang iklan masuk, pelanggan terjerat.', effects: { modal: 3, keresahan: 1, kepercayaan: -1 } },
     ],
     buruh: [
@@ -187,7 +187,7 @@ export const RESPONSES: Record<string, ResponseSet> = {
   phk: {
     pemerintah: [
       { name: 'Pesangon Talangan Negara', description: 'Korban PHK bertahan, kas negara ikut di-PHK.', effects: { keresahan: -1, kepercayaan: 1, kas: -2 }, tags: ['belanja', 'bansos'] },
-      { name: 'Balai Latihan Kerja Baru', description: 'Penjahit belajar coding, hasilnya terasa tahun depan.', effects: { kas: -2 }, delayed: [{ inYears: 1, effects: { kerja: 2 } }], tags: ['belanja', 'infrastruktur'] },
+      { name: 'Balai Latihan Kerja Baru', description: 'Penjahit belajar coding, hasilnya terasa belakangan.', effects: { kas: -2 }, delayed: [{ inYears: 1, effects: { kerja: 2 } }], tags: ['belanja', 'infrastruktur'] },
       { name: 'Bilang Itu Restrukturisasi', description: 'Kata yang lebih sopan untuk pabrik tutup.', effects: { kas: 1, kepercayaan: -1, keresahan: 1 } },
     ],
     bankSentral: [
@@ -197,7 +197,7 @@ export const RESPONSES: Record<string, ResponseSet> = {
     ],
     pengusaha: [
       { name: 'Kurangi Jam Kerja, Bukan Orang', description: 'Semua kerja lebih sedikit, tidak ada yang dipecat.', effects: { kerja: 1, modal: -2, kepercayaan: 1 } },
-      { name: 'Investasi Lini Produk Baru', description: 'Ganti kain murah dengan pakaian olahraga, untung tahun depan.', effects: { modal: -2 }, delayed: [{ inYears: 1, effects: { kerja: 2, modal: 3 } }], tags: ['investasi'] },
+      { name: 'Investasi Lini Produk Baru', description: 'Ganti kain murah dengan pakaian olahraga, untung.', effects: { modal: -2 }, delayed: [{ inYears: 1, effects: { kerja: 2, modal: 3 } }], tags: ['investasi'] },
       { name: 'Pindah Pabrik ke Luar Negeri', description: 'Upah lebih murah di sana, pengangguran lebih banyak di sini.', effects: { modal: 3, kerja: -1, keresahan: 1 }, tags: ['phk'] },
     ],
     buruh: [
@@ -214,7 +214,7 @@ export const RESPONSES: Record<string, ResponseSet> = {
   ojol: {
     pemerintah: [
       { name: 'Subsidi Tarif untuk Pengemudi', description: 'Tarif naik tanpa penumpang protes, kas yang membayar.', effects: { keresahan: -1, kerja: 1, kas: -2 }, tags: ['belanja', 'subsidi'] },
-      { name: 'Aturan Status Mitra yang Jelas', description: 'Pengemudi dapat jaminan sosial, aplikator mengeluh tahun depan.', effects: { kas: -1, kepercayaan: 1 }, delayed: [{ inYears: 1, effects: { keresahan: -1 } }] },
+      { name: 'Aturan Status Mitra yang Jelas', description: 'Pengemudi dapat jaminan sosial, aplikator mengeluh.', effects: { kas: -1, kepercayaan: 1 }, delayed: [{ inYears: 1, effects: { keresahan: -1 } }] },
       { name: 'Undang Aplikator Makan Malam', description: 'Pengemudi menunggu di luar restoran.', effects: { kas: 1, kepercayaan: -1, keresahan: 1 } },
     ],
     bankSentral: [
@@ -224,7 +224,7 @@ export const RESPONSES: Record<string, ResponseSet> = {
     ],
     pengusaha: [
       { name: 'Turunkan Potongan Aplikasi', description: 'Pengemudi senang, laporan laba kuartalan murung.', effects: { keresahan: -1, modal: -2, kerja: 1 } },
-      { name: 'Investasi Asuransi Pengemudi', description: 'Pengemudi loyal, armada stabil tahun depan.', effects: { modal: -2 }, delayed: [{ inYears: 1, effects: { kerja: 1, modal: 3 } }], tags: ['investasi'] },
+      { name: 'Investasi Asuransi Pengemudi', description: 'Pengemudi loyal, armada stabil.', effects: { modal: -2 }, delayed: [{ inYears: 1, effects: { kerja: 1, modal: 3 } }], tags: ['investasi'] },
       { name: 'Lobi Aturan Tarif Bebas', description: 'Amplop untuk aturan yang membebaskan potongan.', effects: { modal: -1, kepercayaan: -1 }, tags: ['lobi'] },
     ],
     buruh: [
@@ -251,7 +251,7 @@ export const RESPONSES: Record<string, ResponseSet> = {
     ],
     pengusaha: [
       { name: 'Tanggung Biaya Kartu Baru', description: 'Pelanggan aman, biaya keamanan memakan laba.', effects: { kepercayaan: 1, modal: -2, keresahan: -1 } },
-      { name: 'Investasi Keamanan Siber', description: 'Insinyur keamanan direkrut, bisnis tumbuh tahun depan.', effects: { modal: -2 }, delayed: [{ inYears: 1, effects: { kerja: 1, modal: 3 } }], tags: ['investasi'] },
+      { name: 'Investasi Keamanan Siber', description: 'Insinyur keamanan direkrut, bisnis tumbuh.', effects: { modal: -2 }, delayed: [{ inYears: 1, effects: { kerja: 1, modal: 3 } }], tags: ['investasi'] },
       { name: 'Beli Data Bocor untuk Iklan', description: 'Iklan tepat sasaran, etika meleset jauh.', effects: { modal: 3, kepercayaan: -1, keresahan: 1 } },
     ],
     buruh: [
@@ -268,7 +268,7 @@ export const RESPONSES: Record<string, ResponseSet> = {
   judol: {
     pemerintah: [
       { name: 'Bansos Khusus Keluarga Korban', description: 'Dapur korban judi ngebul, asal tidak ikut dipakai main.', effects: { keresahan: -1, kepercayaan: 1, kas: -2 }, tags: ['belanja', 'bansos'] },
-      { name: 'Pusat Rehabilitasi Kecanduan', description: 'Bangunan dan konselor baru, korban pulih tahun depan.', effects: { kas: -2 }, delayed: [{ inYears: 1, effects: { keresahan: -1, kerja: 1 } }], tags: ['belanja', 'infrastruktur'] },
+      { name: 'Pusat Rehabilitasi Kecanduan', description: 'Bangunan dan konselor baru, korban pulih.', effects: { kas: -2 }, delayed: [{ inYears: 1, effects: { keresahan: -1, kerja: 1 } }], tags: ['belanja', 'infrastruktur'] },
       { name: 'Pajaki Bandar Diam-diam', description: 'Kas bertambah, moral berkurang.', effects: { kas: 2, kepercayaan: -2 } },
     ],
     bankSentral: [
@@ -295,7 +295,7 @@ export const RESPONSES: Record<string, ResponseSet> = {
   rupiah: {
     pemerintah: [
       { name: 'Subsidi Harga Obat Impor', description: 'Obat tetap terjangkau, kas membayar selisih kurs.', effects: { harga: -1, keresahan: -1, kas: -2 }, tags: ['belanja', 'subsidi'] },
-      { name: 'Bangun Industri Substitusi Impor', description: 'Pabrik gandum dan obat lokal, kurs tidak lagi menakutkan tahun depan.', effects: { kas: -2 }, delayed: [{ inYears: 1, effects: { harga: -1, kerja: 1 } }], tags: ['belanja', 'infrastruktur'] },
+      { name: 'Bangun Industri Substitusi Impor', description: 'Pabrik gandum dan obat lokal, kurs tidak lagi menakutkan.', effects: { kas: -2 }, delayed: [{ inYears: 1, effects: { harga: -1, kerja: 1 } }], tags: ['belanja', 'infrastruktur'] },
       { name: 'Kampanye Cinta Rupiah', description: 'Baliho besar, kurs tetap tidak membaca baliho.', effects: { kas: 1, kepercayaan: -1, harga: 1 } },
     ],
     bankSentral: [
@@ -305,7 +305,7 @@ export const RESPONSES: Record<string, ResponseSet> = {
     ],
     pengusaha: [
       { name: 'Pakai Bahan Baku Lokal', description: 'Tidak terganggu kurs, kualitas masih belajar.', effects: { harga: -1, modal: -1, kerja: 1 } },
-      { name: 'Investasi Ekspor ke Pasar Baru', description: 'Kurs lemah jadi peluang, panen dolar tahun depan.', effects: { modal: -2 }, delayed: [{ inYears: 1, effects: { kerja: 1, modal: 3 } }], tags: ['investasi', 'ekspor'] },
+      { name: 'Investasi Ekspor ke Pasar Baru', description: 'Kurs lemah jadi peluang, panen dolar.', effects: { modal: -2 }, delayed: [{ inYears: 1, effects: { kerja: 1, modal: 3 } }], tags: ['investasi', 'ekspor'] },
       { name: 'Simpan Untung dalam Dolar', description: 'Kekayaan aman, rupiah makin lemah.', effects: { modal: 3, harga: 1, kepercayaan: -1 } },
     ],
     buruh: [
@@ -322,11 +322,11 @@ export const RESPONSES: Record<string, ResponseSet> = {
   resesi: {
     pemerintah: [
       { name: 'Bantuan Tunai Pekerja Dirumahkan', description: 'Belanja rumah tangga terjaga, kas ikut resesi.', effects: { keresahan: -1, kerja: 1, kas: -2 }, tags: ['belanja', 'bansos'] },
-      { name: 'Proyek Padat Karya Infrastruktur', description: 'Jalan desa dibangun, pekerjaan tumbuh tahun depan.', effects: { kas: -2 }, delayed: [{ inYears: 1, effects: { kerja: 2 } }], tags: ['belanja', 'infrastruktur'] },
+      { name: 'Proyek Padat Karya Infrastruktur', description: 'Jalan desa dibangun, pekerjaan tumbuh.', effects: { kas: -2 }, delayed: [{ inYears: 1, effects: { kerja: 2 } }], tags: ['belanja', 'infrastruktur'] },
       { name: 'Potong Anggaran Pendidikan', description: 'Kas aman tahun ini, masa depan dicicil.', effects: { kas: 2, kepercayaan: -1, keresahan: 1 } },
     ],
     bankSentral: [
-      { name: 'Turunkan Bunga Dorong Kredit', description: 'Usaha bernapas, harga naik tahun depan.', effects: { kerja: 1 }, delayed: [{ inYears: 1, effects: { harga: 1 } }] },
+      { name: 'Turunkan Bunga Dorong Kredit', description: 'Usaha bernapas, harga naik.', effects: { kerja: 1 }, delayed: [{ inYears: 1, effects: { harga: 1 } }] },
       { name: 'Jaga Stabilitas Rupiah', description: 'Kurs tenang di tengah badai luar negeri.', effects: { harga: -1, kredibilitas: 1, kas: -1 }, tags: ['rupiah'] },
       { name: 'Cetak Optimisme Lewat Pidato', description: 'Kata "resiliensi" diucapkan 40 kali.', effects: { keresahan: -1, kredibilitas: -1 } },
     ],

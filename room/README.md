@@ -34,6 +34,7 @@ TEI_BASE=http://<alamat-jaringan>:5173 npm run room:e2e -- <folder-tangkapan-lay
 - `src/room.ts`: kelas `Room` murni, tanpa jaringan. Gabung, sambung ulang, pembagian tim, briefing, putaran tahunan enam fase, voting anggota dan SAH Jubir, kesepakatan (`pact` di kode), resolusi lewat engine, tebakan akhir, voting Oknum, dan skor. Bisa dipindah ke Durable Object atau PartyKit tanpa diubah.
 - `src/views.ts`: apa yang boleh dilihat tiap layar. Layar utama tidak pernah menerima agenda, kartu di tangan, atau sumber daya pribadi. HP hanya menerima milik timnya.
 - `src/labels.ts`: bahasa sebab-akibat untuk pengungkapan ("Upah naik, Pengusaha menaikkan harga").
+- `src/why.ts`: "Kenapa berubah?" di Hasil Mode Pemula, paling banyak tiga penyebab terbesar tahun itu.
 - `src/koran.ts` dan `src/content/koran.ts`: halaman depan Harian TEI dari tag peristiwa tahun itu: 33 tag × 8 varian headline, 20 headline kombinasi dua tag, Suara Warga, dan iklan satir. Tes menjaga aturan GDD: minimal 8 varian, tidak ada duplikat, tidak ada merek atau lembaga nyata.
 - `src/debrief.ts`: titik balik, rantai sebab-akibat (efek tertunda dilacak ke keputusan asalnya), gelar akhir, pembukaan agenda, pertanyaan diskusi, dan riwayat lengkap untuk ekspor.
 - `src/content/realWorld.ts`: kartu Di Dunia Nyata, satu peristiwa nyata bersumber untuk setiap kartu krisis.
@@ -62,7 +63,7 @@ Momen besar: hitung mundur 3-2-1 sebelum Hasil (HP menunggu hitungan yang sama),
 
 Fasilitator memilih saat membuka ruangan (bawaan: Pemula).
 
-- **Pemula.** Setiap kartu krisis memberi tiap tim tiga pilihan respons yang ditulis khusus untuk krisis itu (`engine/src/content/responses.ts`), masing-masing dengan akibatnya tercetak di kartu. Tidak ada pilihan kebijakan tuas, kekuatan khusus, atau tebak agenda. Kesepakatan berbentuk "tim kami memilih respons X". Layar utama menampilkan tiga pilihan setiap tim selama Rapat tim, supaya kelas bisa berdiskusi lintas meja. Beban rutin Kas baru berlaku mulai tahun 3, dan tiga agenda yang tidak cocok tanpa tuas (APBN Sehat, Ekspansi, Pengawas) tidak diundi. Di simulator, kelas campuran bertahan lima tahun sekitar 66% (`npm run sim -- --pemula`).
+- **Pemula.** Setiap kartu krisis memberi tiap tim tiga pilihan respons yang ditulis khusus untuk krisis itu (`engine/src/content/responses.ts`), masing-masing dengan akibatnya dalam kata ("Harga turun"). Murid memilih dari nama polosnya (`plain.ts`); nama lucu dan deskripsinya baru dibuka di Hasil. Tidak ada pilihan kebijakan tuas, kekuatan khusus, atau tebak agenda. Kesepakatan berbentuk "tim kami memilih respons X". **Aturan muncul satu per tahun:** tahun 1 (dan Tahun 0) hanya memilih, tanpa Negosiasi; Negosiasi dan poin janji mulai tahun 2; efek "tahun depan" mulai tahun 3, dan sebelum itu semua efek respons langsung terjadi (`pemulaBertahap` di `engine/src/rules.ts`). Aturan krisis dua kali lipat sudah dihitung ke dalam efek yang ditampilkan. Beban rutin Kas dan "setengah efek saat Kas tipis" hanya ada di Lanjutan, jadi di Pemula tidak ada biaya yang tidak tertulis di pilihan; aturan krisis akhir tahun dan hasil tahun lalu disebut di kartu masalah. Tiga agenda yang tidak cocok tanpa tuas (APBN Sehat, Ekspansi, Pengawas) tidak diundi. Kelas pemula yang tidak menebak langkah tim lain bertahan sekitar 58% (`npx tsx engine/sim/kelas.ts`; targetnya 40–60%). Negosiasi dilewati kalau kurang dari dua tim memakai HP, dan Pengesahan bertambah 30 detik untuk tiap tim tanpa HP.
 - **Lanjutan.** Aturan lengkap: tangan tiga kartu kebijakan acak, pilihan kebijakan dan kekuatan tiap peran, dan tebak agenda di akhir. Tim yang punya kartu jawaban krisis tahun itu (kartu dengan tanda yang digandakan krisis) selalu mendapatkannya di tangan.
 
 Respons Pemula diubah menjadi kartu biasa (`rsp_<krisis><Peran><A|B|C>`), jadi validasi, resolusi, pengungkapan, dan pengecekan kesepakatan memakai jalur yang sama dengan Lanjutan.
@@ -73,6 +74,8 @@ Fasilitator juga memilih paket krisis (bawaan: paket terbaru). **Paket terbaru (
 
 ## Putaran tahunan
 
+Tabel ini menjelaskan Lanjutan. Yang berbeda di Pemula ada di bawahnya.
+
 | Fase | Durasi bawaan | Yang terjadi |
 | --- | --- | --- |
 | Krisis | tanpa timer | Kartu krisis di layar utama: judul, narasi (≤ 60 kata), efek, aturan tahun ini, pertanyaan tim, dan tag konsep. HP menampilkan hal yang sama plus "Tahukah Anda" (peristiwa nyata serupa, hanya judul dan sumber). Tahun 5 dibuka dengan survei Kepercayaan. |
@@ -82,21 +85,33 @@ Fasilitator juga memilih paket krisis (bawaan: paket terbaru). **Paket terbaru (
 | Hasil | tanpa timer | Hitung mundur 3-2-1, lalu keputusan dibuka satu per satu (dampak terbesar terakhir), lalu setiap perubahan indikator dengan penyebabnya, lalu kesepakatan ditepati atau robek. HP baru menampilkan keputusan tim sendiri saat layar utama sampai di tim itu. |
 | Linimasa | tanpa timer | Kartu besar Harian TEI dengan headline dan foto krisis, komentar warga, pejabat parodi, dan buzzer sebagai gelembung, lalu kelima indikator dengan perubahannya tahun itu. Layar utama juga punya tab tagar yang sedang ramai dan grafik perjalanan negara. HP menampilkan berita yang sama, nasib janji tim, dan tombol suka. |
 
+**Di Pemula**, tujuan permainan ("Jaga negara sampai tahun 5. Poin terbanyak menang.") selalu tampil di HP dan layar utama. HP juga menunjukkan perkiraan poin akhir, yaitu poin kalau permainan selesai sekarang: misi, negara, dan janji. Langkahnya:
+
+| Fase | Yang berbeda di Pemula |
+| --- | --- |
+| Briefing | Satu layar di HP: tiga aturan pendek dan misi rahasia. |
+| Krisis | Satu foto, satu kalimat masalah, dan indikator yang bergerak. |
+| Rapat tim | Tiga pilihan di satu layar, dengan akibat baik dan buruk terpisah. Menyentuh satu pilihan membuka pratinjau: indikator mana yang membaik atau memburuk, dampaknya pada misi, dan janji yang ditepati atau diingkari. Baru **Ya, pilih ini** yang mengirim suara. |
+| Negosiasi | Mulai tahun 2. Tawaran berbunyi "Mereka pilih" dan "Kamu pilih", masing-masing dengan akibatnya. |
+| Pengesahan | Sama, tanpa pilihan kebijakan lain. Di tahun 1 fase ini langsung mengikuti Rapat tim. |
+| Hasil | Layar utama membuka pilihan tiap tim beserta leluconnya, lalu penyebab, janji, dan "Kenapa berubah?". HP menampilkan hasil tim sendiri, "Kata warga", janji, misi, dan kelima indikator. |
+| Linimasa | Hanya berita dan tiga komentar di HP; keadaan negara dan penyebabnya ada di layar utama, tanpa grafik perjalanan. |
+
 Hanya tiga fase bicara yang berwaktu. Fase tanpa timer (juga briefing peran dan tebak agenda) menunggu fasilitator menekan **Lanjut →** di kanan atas layar utama atau di konsol.
 
 Rapat tim dan Negosiasi berakhir lebih cepat kalau semua tim sudah selesai: Juru Bicara setiap tim menekan **Tim kami selesai** di HP (bisa dibatalkan), atau fasilitator menandai tim dari konsol. Tim tanpa HP dan tim yang keputusannya sudah disahkan dihitung selesai. Kartu tim di layar utama berubah menjadi "Siap".
 
-**Layar utama** menceritakan tahun sebagai enam babak, masing-masing dengan warna latar yang sama dengan HP: krisis merah, rapat pink, negosiasi putih gading, pengesahan pink muda, hasil dan linimasa hitam. Baris atas memuat nama babak, tahun, dan rel lima langkah; babak berwaktu punya jam bundar besar di samping judulnya. Setiap babak punya satu fokus: krisis, pertanyaan rapat, Meja kesepakatan, tim yang sudah sah, pengungkapan, lalu Harian TEI. Angka negara tampil sebagai strip di kaki layar. Isi biasa muat dalam satu layar proyektor; isi yang sangat panjang bisa digulir.
+**Layar utama** menceritakan tahun sebagai enam babak, masing-masing dengan warna latar yang sama dengan HP: krisis merah, rapat pink, negosiasi putih gading, pengesahan pink muda, hasil dan linimasa hitam. Baris atas memuat nama babak, tahun, dan rel lima langkah (empat di tahun Pemula tanpa Negosiasi); babak berwaktu punya jam bundar besar di samping judulnya. Setiap babak punya satu fokus: krisis, pertanyaan rapat, Meja kesepakatan, tim yang sudah sah, pengungkapan, lalu Harian TEI. Angka negara tampil sebagai strip di kaki layar. Isi biasa muat dalam satu layar proyektor; isi yang sangat panjang bisa digulir.
 
 **HP pemain** menampilkan satu tugas per layar, dengan tombol utama di bawah dalam jangkauan jempol. Header menunjukkan rel lima langkah, nama langkah dan tahun, penanda Jubir, jam, dan satu tombol berlambang tim. Tombol itu membuka **Kartu tim** dari layar mana pun: sumber daya pribadi, agenda rahasia, kartu peran, anggota, krisis dan aturannya, kesepakatan yang disetujui, dan papan negara. Lembar itu menutup sendiri saat fase berganti, dan pilihan yang belum selesai tidak hilang.
 
-Fase berwaktu total 4 menit per tahun. Tempo Santai menambah 50%. Fasilitator bisa menjeda, menambah 30 detik, atau melewati fase dari konsol (tombol K di layar utama). Detak jam 10 detik terakhir berhenti seketika saat dijeda, dan saat dilanjutkan mulai lagi di titik yang sesuai dengan sisa waktu. Setelah tahun 5 atau kolaps: tebak agenda dan tunjuk Oknum (tanpa timer; lanjut otomatis setelah semua tim menebak), lalu hasil akhir dengan skor dari engine, garis waktu, dan daftar headline.
+Fase berwaktu total 7 menit per tahun, atau 4 menit di tahun Pemula tanpa Negosiasi. Tempo Santai menambah 50%. Fasilitator bisa menjeda, menambah 30 detik, atau melewati fase dari konsol (tombol K di layar utama). Detak jam 10 detik terakhir berhenti seketika saat dijeda, dan saat dilanjutkan mulai lagi di titik yang sesuai dengan sisa waktu. Setelah tahun 5 atau kolaps: tebak agenda dan tunjuk Oknum (tanpa timer; lanjut otomatis setelah semua tim menebak), lalu hasil akhir dengan skor dari engine, garis waktu, dan daftar headline.
 
 Konsol fasilitator juga mengisi keputusan dan tebakan tim tanpa HP, atau mengambil alih tim yang macet.
 
 ## Tahun 0 latihan
 
-Opsi saat membuka ruangan (bawaan: aktif). Setelah briefing, kelas memainkan satu tahun penuh dengan enam fase yang sama dengan Rapat 90 detik, Negosiasi 90 detik, dan Pengesahan 40 detik, di negara simulasi dengan krisis ringan tanpa aturan khusus. Layar utama memakai label Latihan dan mengganti petunjuk fase dengan satu-dua kalimat pemandu; HP menampilkan kartu pemandu, dengan versi khusus untuk Jubir di fase Negosiasi dan Pengesahan.
+Opsi saat membuka ruangan (bawaan: aktif). Setelah briefing, kelas memainkan satu tahun penuh dengan fase yang sama (di Pemula tanpa Negosiasi) dengan Rapat 90 detik, Negosiasi 90 detik, dan Pengesahan 40 detik, di negara simulasi dengan krisis ringan tanpa aturan khusus. Layar utama memakai label Latihan dan mengganti petunjuk fase dengan satu-dua kalimat pemandu; HP menampilkan kartu pemandu, dengan versi khusus untuk Jubir di fase Negosiasi dan Pengesahan.
 
 Negara asli disimpan selama latihan dan dikembalikan utuh sesudahnya: keputusan, kesepakatan, skor, dan koran latihan dibuang. Fasilitator bisa melewati latihan dari layar briefing atau mengakhirinya kapan saja dari konsol.
 

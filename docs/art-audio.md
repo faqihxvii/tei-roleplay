@@ -155,7 +155,7 @@ Setelah mengubah sumber, jalankan `npm run art:build`. Tes menolak file yang ter
 | --- | --- | --- |
 | Karikatur: Menteri berdasi, Gubernur Bank Sentral dengan kalkulator, Bos Pabrik berhelm proyek, Ketua Serikat dengan toa, Ibu warga dengan tas belanja | 5 × 4 (tenang, senang, panik, marah) | Kartu tim di layar utama, hampir setiap layar HP, skor akhir |
 | Ilustrasi kartu krisis | 13 | Kartu krisis di layar utama dan di HP |
-| Foto halaman depan (Unsplash, dua tinta) | 13 | Kartu Harian TEI di layar utama dan HP, serta Edisi Khusus; ilustrasi krisis menjadi cadangan bila foto tidak ada |
+| Foto halaman depan (Unsplash, dua tinta) | satu per krisis | Kartu Harian TEI di layar utama dan HP, serta Edisi Khusus; di Mode Pemula juga krisisnya sendiri, dari Krisis sampai Rapat; ilustrasi krisis menjadi cadangan bila foto tidak ada |
 | Diorama kota | 6 distrik × 3 keadaan | Layar utama saat briefing (`web/src/Diorama.tsx`) |
 
 **Gender dan identitas:** pemerannya tiga perempuan (Gubernur Bank Sentral, Ketua Serikat, Ibu warga) dan dua laki-laki (Menteri, Bos Pabrik). Tidak ada penanda suku atau agama. Wajah memakai warna kertas.
