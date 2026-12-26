@@ -537,7 +537,9 @@ await host.locator('.linimasa').waitFor();
 await shot(host, `${Y}-koran.png`, true);
 // The main screen and the phones say the same about the year.
 {
-  const [layar, hp] = [await read(host), told || await read(usaha)];
+  // The phone adds up every push where the main screen names the main one, so in Pemula only the numbers and the state are compared.
+  const said = text => PEMULA ? text.split('; ').map(m => m.split(', ').slice(0, 3).join(', ')).join('; ') : text;
+  const [layar, hp] = [said(await read(host)), said(told || await read(usaha))];
   if (!layar || layar !== hp) errors.push(`angka negara berbeda: layar "${layar}", HP "${hp}"`);
 }
 // rest of the game

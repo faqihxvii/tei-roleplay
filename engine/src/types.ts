@@ -146,7 +146,7 @@ export interface GameState {
   openingDeltas: Delta[];
   hands: Record<Role, string[]>;
   pipeline: PipelineEntry[];
-  /** Set when Kas ended a year at 2 or below: Pemerintah spending cards are halved this year. */
+  /** Lanjutan: set when Kas ended a year at 2 or below; Pemerintah spending cards are halved this year. */
   austerity: boolean;
   /** Year of the last lobby that went unnoticed; Masyarakat can still expose it the following year. */
   lobiTersembunyi: number | null;

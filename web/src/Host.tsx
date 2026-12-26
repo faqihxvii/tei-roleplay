@@ -8,7 +8,7 @@ import { useHostAudio } from './audio/useHostAudio';
 import { AvControls, Console, useConsoleToggle } from './Console';
 import { DebriefScreen } from './Debrief';
 import { QuizCount } from './QuizResults';
-import { Portrait } from './art';
+import { Portrait, usePreloadedPhotos } from './art';
 import { Diorama } from './Diorama';
 import { ReactionLayer, useReactionLayer } from './Reactions';
 import { Board, BoardLegend, roleProps, StepAnnouncer, TeiLogo } from './shared';
@@ -25,7 +25,13 @@ import { storage, useClockOffset, useRoomSocket } from './socket';
 const hostKey = (code: string) => `tei:host:${code}`;
 const codeFromUrl = () => new URLSearchParams(location.search).get('r')?.toUpperCase() ?? '';
 
+/** Said by CSS alone, on a window too narrow for the main screen. */
 export function Host() {
+  return <><p className="narrow-note" role="note">Layar ini untuk laptop atau proyektor. Lebarkan jendelanya; pemain masuk lewat kode QR.</p><HostApp /></>;
+}
+
+function HostApp() {
+  usePreloadedPhotos();
   const [code, setCode] = useState(codeFromUrl);
   const token = code ? storage.get(hostKey(code)) : null;
 

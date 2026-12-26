@@ -44,6 +44,13 @@ test('a third team is not left out, and a level meter says who pulled against wh
   assert.deepEqual([level.lines, level.notes], [[], { kerja: 'Masyarakat menaikkan, Serikat Buruh menurunkan' }]);
 });
 
+test('the phone gets the whole sum behind a meter, and is told when the bar itself stopped it', () => {
+  const by = (role: typeof ROLES[number]) => `kartu:${id(role, 'A')}`;
+  assert.equal(year([{ stat: 'kerja', amount: 2, cause: by('masyarakat') }, { stat: 'kerja', amount: -1, cause: by('buruh') }]).sums.kerja, 'Masyarakat +2, Serikat Buruh −1');
+  assert.equal(year([{ stat: 'keresahan', amount: 1, cause: by('buruh') }, { stat: 'keresahan', amount: 1, cause: 'sistem:hargaTinggi' }]).sums.keresahan, 'Serikat Buruh +1, harga tinggi +1');
+  assert.equal(year([{ stat: 'keresahan', amount: -9, cause: by('buruh') }]).sums.keresahan, 'Serikat Buruh −9, batangnya mentok');
+});
+
 test('last year\'s choices, the crisis and the country\'s own rules are named in plain words', () => {
   const { lines } = year([
     { stat: 'kerja', amount: 1, cause: `jalur:kartu:${id('pemerintah', 'B')}` },

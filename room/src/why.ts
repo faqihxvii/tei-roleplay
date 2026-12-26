@@ -22,6 +22,8 @@ export interface YearWhy {
   lines: WhyLine[];
   /** For every meter that moved, or was pushed both ways: see noteOn. */
   notes: Partial<Record<Indicator, string>>;
+  /** The whole sum behind every meter that was pushed: "Pemerintah +1, harga tinggi +1". */
+  sums: Partial<Record<Indicator, string>>;
 }
 
 export const MAX_WHY_LINES = 3;
@@ -110,6 +112,21 @@ export function noteOn(stat: Stat, net: number, log: YearLog): string | null {
   return up === down ? `${upperFirst(up)} menaikkan lalu menurunkan` : `${upperFirst(up)} menaikkan, ${down} menurunkan`;
 }
 
+/** Everything that pushed a meter this year, team by team, so its move can be added up on the phone. */
+function sumOf(stat: Indicator, before: number, log: YearLog): string | null {
+  const parts = new Map<string, number>();
+  for (const { cause, amount } of log.deltas.filter(d => d.stat === stat)) {
+    const own = ownCause(cause, log);
+    const name = RULE_NAME[own] ?? sourceOf(own).short;
+    parts.set(name, (parts.get(name) ?? 0) + amount);
+  }
+  if (!parts.size) return null;
+  const pushed = [...parts.values()].reduce((sum, n) => sum + n, 0);
+  const text = [...parts].map(([name, n]) => `${name} ${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n)}`).join(', ');
+  // A meter at its end cannot go further, so the sum may be more than the move.
+  return upperFirst(pushed === log.statsAfter[stat] - before ? text : `${text}, batangnya mentok`);
+}
+
 /** `before` is the board as teams decided: last year's end plus this year's crisis. */
 export function yearWhy(log: YearLog, before: Stats): YearWhy {
   const groups = new Map<string, WhyLine & { weight: number }>();
@@ -127,11 +144,14 @@ export function yearWhy(log: YearLog, before: Stats): YearWhy {
   }
   const ranked = [...groups.values()].sort((a, b) => b.weight - a.weight);
   const notes: YearWhy['notes'] = {};
+  const sums: YearWhy['sums'] = {};
   for (const stat of INDICATORS) {
     const note = noteOn(stat, log.statsAfter[stat] - before[stat], log);
     if (note) notes[stat] = note;
+    const sum = sumOf(stat, before[stat], log);
+    if (sum) sums[stat] = sum;
   }
   const lines = ranked.slice(0, MAX_WHY_LINES).map(({ good, changes, cause, roles }) =>
     ({ good, changes: changes.sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount)), cause, roles }));
-  return { lines, notes };
+  return { lines, notes, sums };
 }

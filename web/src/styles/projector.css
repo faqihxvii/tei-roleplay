@@ -129,6 +129,8 @@
   .fp-lead.with-photo .fp-headline { font-size: var(--text-display-md); }
   @media (max-width: 56.25rem) { .fp-lead.with-photo { grid-template-columns: 1fr; } }
   .fp-sub { padding-bottom: var(--spacing-4); border-bottom: var(--border-hairline); font-size: var(--text-display-sm); letter-spacing: var(--tracking-tight); }
+  .narrow-note { display: none; padding: var(--spacing-3) var(--spacing-4); background: var(--color-inverse); color: var(--color-on-inverse); font-size: var(--text-sm); }
+  @media (max-width: 700px) { .narrow-note { display: block; } }
   .fp-photo { margin-top: var(--spacing-5); padding: var(--spacing-1_5); background: var(--color-surface); border: var(--border-hairline); }
   .fp-photo img { display: block; width: 100%; height: auto; max-height: 26vh; object-fit: cover; mix-blend-mode: multiply; }
   .fp-photo figcaption { padding-top: var(--spacing-1); font-size: var(--text-2xs); color: var(--color-muted); }
@@ -468,11 +470,11 @@
   .titles-who { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--spacing-2); }
   .titles-who small { font-size: var(--text-sm); }
   /* Six causes or more still end above the buttons. */
-  .topbar.plain ~ .debrief-body .chain:has(.link:nth-child(6)) { gap: var(--spacing-2); }
-  .topbar.plain ~ .debrief-body .chain:has(.link:nth-child(6)) .chain-title { font-size: var(--text-display-md); }
-  .topbar.plain ~ .debrief-body .chain:has(.link:nth-child(6)) .chip-effect { padding-block: 0; }
-  .topbar.plain ~ .debrief-body .chain:has(.link:nth-child(6)) .link .text-xs { display: none; }
-  .topbar.plain ~ .debrief-body .chain:has(.link:nth-child(6)) .link { padding-block: var(--spacing-1_5); }
+  .topbar.plain ~ .debrief-body .chain:has(.link:nth-child(5)) { gap: var(--spacing-2); }
+  .topbar.plain ~ .debrief-body .chain:has(.link:nth-child(5)) .chain-title { font-size: var(--text-display-md); }
+  .topbar.plain ~ .debrief-body .chain:has(.link:nth-child(5)) .chip-effect { padding-block: 0; }
+  .topbar.plain ~ .debrief-body .chain:has(.link:nth-child(5)) .link .text-xs { display: none; }
+  .topbar.plain ~ .debrief-body .chain:has(.link:nth-child(5)) .link { padding-block: var(--spacing-1_5); }
   .ending-winner { font-size: var(--text-display-md); line-height: var(--leading-display); font-weight: var(--font-weight-black); letter-spacing: var(--tracking-display); }
   .points-table { overflow: hidden; border: var(--border-strong); border-collapse: separate; border-spacing: 0; border-radius: var(--radius-card-lg); background: var(--color-surface); color: var(--color-ink); font-size: var(--text-lg); line-height: var(--leading-snug); }
   .points-table :is(th, td) { padding: var(--spacing-1_5) var(--spacing-4); text-align: right; vertical-align: middle; font-variant-numeric: tabular-nums; }

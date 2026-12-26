@@ -9,7 +9,7 @@ import { canPlay } from '../../engine/src/game';
 import { indexNegara } from '../../engine/src/scoring';
 import { ROLES, type Decision, type Role } from '../../engine/src/types';
 import { parseClientMessage } from '../src/protocol';
-import { cleanNickname, MAX_PLAYERS, neutralDecision, Room, RoomError, STEP_MS } from '../src/room';
+import { cleanNickname, MAX_PLAYERS, neutralDecision, Room, RoomError, OFFLINE_SEAL_MS, STEP_MS } from '../src/room';
 import { hostView, playerView } from '../src/views';
 
 const T0 = 1_000_000;
@@ -111,6 +111,15 @@ test('latecomers join the smallest team and take it off facilitator control', ()
   assert.deepEqual(hostView(room).offlineRoles, []);
 });
 
+test('a player can give the seat back while the room gathers, not later', () => {
+  const room = roomWith(['A', 'B']);
+  const [a, b] = room.state.players;
+  room.leave(a!.id, T0);
+  assert.deepEqual(room.state.players.map(p => p.id), [b!.id]);
+  room.startBriefing(T0);
+  assert.throws(() => room.leave(b!.id, T0), (e: RoomError) => e.code === 'fase-salah');
+});
+
 test('a player resumes by token, and a kicked player cannot', () => {
   const room = roomWith([]);
   const player = room.join('Budi', ids(), T0);
@@ -120,7 +129,7 @@ test('a player resumes by token, and a kicked player cannot', () => {
 });
 
 test('only Rapat, Lobi and Pengesahan run on a clock, and Santai stretches them by half', () => {
-  const room = roomWith(['A']);
+  const room = roomWith(['A', 'B', 'C', 'D', 'E']);
   room.setTempo('santai', T0);
   room.startBriefing(T0);
   assert.equal(room.state.phaseEndsAt, null);
@@ -140,6 +149,18 @@ test('only Rapat, Lobi and Pengesahan run on a clock, and Santai stretches them 
   ]);
   assert.equal(room.step, 'krisis');
   assert.equal(room.year, 2);
+});
+
+test('with one team on a phone there is nobody to deal with: no Negosiasi, and time to enter the other four', () => {
+  const room = roomWith(['A']);
+  room.startBriefing(T0);
+  room.next(T0);
+  room.next(T0);
+  assert.equal(room.step, 'rapat');
+  assert.equal(hostView(room).negosiasi, false);
+  room.next(T0);
+  assert.equal(room.step, 'pengesahan');
+  assert.equal(room.state.phaseEndsAt, T0 + STEP_MS.pengesahan! + 4 * OFFLINE_SEAL_MS);
 });
 
 test('every spokesperson saying done ends Rapat and Lobi early; offline and sealed teams count as done', () => {

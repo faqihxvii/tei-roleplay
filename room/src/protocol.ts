@@ -39,6 +39,8 @@ export type ClientMessage =
   | { t: 'quiz'; stage: QuizStage; answers: number[] }
   | { t: 'survey'; answers: SurveyAnswers; comment: string | null }
   | { t: 'react'; kind: ReactionKind }
+  // gives the seat back while the room is still gathering
+  | { t: 'leave' }
   // any bound client: a script error for the anonymous telemetry
   | { t: 'clientError'; message: string };
 
@@ -58,7 +60,7 @@ export type ServerMessage =
 export const HOST_ONLY = new Set<ClientMessage['t']>([
   'assign', 'move', 'kick', 'startBriefing', 'next', 'begin', 'endPractice', 'pause', 'resume-clock', 'addTime', 'tempo', 'hostDecide', 'hostReady', 'hostFinal', 'debrief',
 ]);
-export const PLAYER_ONLY = new Set<ClientMessage['t']>(['propose', 'lock', 'ready', 'pactPropose', 'pactRespond', 'final', 'quiz', 'survey', 'react']);
+export const PLAYER_ONLY = new Set<ClientMessage['t']>(['propose', 'lock', 'ready', 'pactPropose', 'pactRespond', 'final', 'quiz', 'survey', 'react', 'leave']);
 
 const CODE_RE = /^[A-Z]{4}$/;
 const TOKEN_RE = /^[A-Za-z0-9_-]{16,64}$/;
@@ -157,6 +159,7 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       return isString(m.playerId, ID_RE) ? { t: 'kick', playerId: m.playerId } : null;
     case 'begin':
       return typeof m.practice === 'boolean' ? { t: 'begin', practice: m.practice } : null;
+    case 'leave':
     case 'startBriefing':
     case 'endPractice':
     case 'next':

@@ -22,26 +22,29 @@ const calm = { ...INITIAL_STATS, harga: 4, kerja: 6, kas: 6, kepercayaan: 6, ker
 
 test('every meter in danger is on the problem card, with a warning when it is close to its end', () => {
   assert.deepEqual(alarms(calm), { stats: [], warn: {} });
-  assert.deepEqual(alarms({ ...calm, kerja: 4, kas: 2 }), { stats: ['kerja', 'kas'], warn: { kas: 'Kas hampir habis.' } });
+  assert.deepEqual(alarms({ ...calm, kerja: 4, kas: 2 }), { stats: ['kerja', 'kas', 'keresahan'], warn: { kas: 'Kas hampir habis.', keresahan: 'Akhir tahun naik 1 karena pengangguran.' } });
   // Prices and unemployment push Keresahan up by themselves, so 6 is already close.
   const pushed = alarms({ ...calm, harga: 6, kerja: 4, keresahan: 6 });
   assert.ok(pushed.stats.includes('keresahan'));
-  assert.equal(pushed.warn.keresahan, 'Akhir tahun naik karena harga tinggi dan pengangguran.');
+  assert.equal(pushed.warn.keresahan, 'Akhir tahun naik 2 karena harga tinggi dan pengangguran.');
   assert.equal(alarms({ ...calm, keresahan: 8 }).warn.keresahan, 'Keresahan hampir mentok.');
-  assert.equal(alarms({ ...calm, harga: 6, keresahan: 8 }).warn.keresahan, 'Hampir mentok! Akhir tahun naik karena harga tinggi.');
-  assert.equal(alarms({ ...calm, harga: 6, keresahan: 5 }).warn.keresahan, undefined);
+  assert.equal(alarms({ ...calm, harga: 6, keresahan: 8 }).warn.keresahan, 'Hampir mentok! Akhir tahun naik 1 karena harga tinggi.');
+  assert.equal(alarms({ ...calm, harga: 6, keresahan: 5 }).warn.keresahan, 'Akhir tahun naik 1 karena harga tinggi.');
 });
 
-test('a choice warns of ruin with the yearly bill and the unrest that comes by itself', () => {
-  assert.deepEqual(ruins({ ...calm, kas: 2 }, [{ stat: 'kas', amount: -1 }], 1), []);
-  assert.deepEqual(ruins({ ...calm, kas: 2 }, [{ stat: 'kas', amount: -1 }], 3), ['kas']);
-  assert.deepEqual(ruins({ ...calm, harga: 5, keresahan: 9 }, [{ stat: 'harga', amount: 1 }], 1), ['keresahan']);
+const none = { krisis: [], tahunLalu: [] };
+
+test('a choice warns of ruin with the rule of the crisis, last year\'s results and the unrest that comes by itself', () => {
+  assert.deepEqual(ruins({ ...calm, kas: 2 }, [{ stat: 'kas', amount: -1 }], none), []);
+  assert.deepEqual(ruins({ ...calm, kas: 2 }, [{ stat: 'kas', amount: -1 }], { ...none, krisis: [{ stat: 'kas', amount: -1 }] }), ['kas']);
+  assert.deepEqual(ruins({ ...calm, kas: 1 }, [{ stat: 'kas', amount: -1 }], { ...none, tahunLalu: [{ stat: 'kas', amount: 1 }] }), []);
+  assert.deepEqual(ruins({ ...calm, harga: 5, keresahan: 9 }, [{ stat: 'harga', amount: 1 }], none), ['keresahan']);
 });
 
 test('a bribe reads as two outcomes, and its mission line says when', () => {
   const gamble = { berhasil: [{ stat: 'modal', amount: 2 }, { stat: 'kas', amount: -2 }], ketahuan: [{ stat: 'modal', amount: -3 }] } as never;
   assert.equal(text(createElement(Effects, { now: [{ stat: 'modal', amount: -1 }], gamble, role: 'pengusaha' })),
-    '|Belum pasti: |Kalau berhasil: modalmu naik banyak, kas turun banyak|Buruk: |Kalau ketahuan: modalmu anjlok|');
+    '|Belum pasti: |Kalau berhasil: modalmu naik 2, kas turun 2|Buruk: |Kalau ketahuan: modalmu turun 3|');
   assert.match(text(createElement(MissionRows, { moves: [{ way: 'maju', text: 'suap berhasil 0 jadi 1', kalau: 'berhasil' }] })), /Kalau berhasil, misimu maju/);
   assert.match(text(createElement(MissionRows, { moves: [{ way: 'mundur', text: 'lapangan kerja 6 jadi 5' }, { way: 'maju', text: 'harga 8 jadi 7' }] })), /Misimu tetap belum tercapai: lapangan kerja 6 jadi 5, harga 8 jadi 7/);
 });
@@ -49,7 +52,7 @@ test('a bribe reads as two outcomes, and its mission line says when', () => {
 test('a push that the year undid is said in few words', () => {
   const push = [{ stat: 'kas', amount: 2 }, { stat: 'harga', amount: -1 }] as const;
   assert.deepEqual(overruled(push, { before: calm, after: calm }), 'Akhirnya harga dan kas tetap, lihat bawah.');
-  assert.deepEqual(overruled(push, { before: calm, after: { ...calm, kas: 5, harga: 3 } }), 'Akhirnya kas turun, lihat bawah.');
+  assert.deepEqual(overruled(push, { before: calm, after: { ...calm, kas: 5, harga: 3 } }), 'Akhirnya kas turun 1, lihat bawah.');
   assert.deepEqual(overruled(push, { before: calm, after: { ...calm, kas: 7, harga: 3 } }), null);
 });
 

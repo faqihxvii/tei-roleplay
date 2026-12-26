@@ -3,7 +3,7 @@
 
 /** Balancing knobs for the year-end system rules (GDD, "Aturan sistem akhir tahun"). */
 export const RULES = {
-  /** Routine spending (salaries, debt interest) taken from Kas every year. */
+  /** Routine spending (salaries, debt interest) taken from Kas every year; Lanjutan only. */
   bebanRutinKas: 1,
   /** Chance a successful lobby is exposed by the press in the same year: a 1 on a six-sided die. */
   lobiMediaChance: 1 / 6,

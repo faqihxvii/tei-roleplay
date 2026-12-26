@@ -8,12 +8,13 @@ import { Screen } from './Screen';
 import { Members } from './TeamCards';
 
 /** In the room, before the briefing: first without a team, then with one that can still change. */
-export function WaitingScreen({ view, onQuiz }: { view: PlayerView; onQuiz?: () => void }) {
+export function WaitingScreen({ view, onQuiz, onLeave }: { view: PlayerView; onQuiz?: () => void; onLeave: () => void }) {
   const team = view.team;
   const pemula = view.options.mode === 'pemula';
-  const action = onQuiz
+  const join = onQuiz
     ? <><p className="dock-note">Sambil menunggu: 5 soal singkat, tidak dinilai.</p><button type="button" className="btn primary" onClick={onQuiz}>Mulai kuis awal</button></>
     : <p className="dock-note">{view.myQuiz?.done.pra ? 'Kuis awal terkirim. ' : ''}{team ? 'Tunggu fasilitator memulai.' : 'Tunggu fasilitator membagi tim.'}</p>;
+  const action = <>{join}<button type="button" className="btn small" onClick={onLeave}>Bukan {view.me.nickname}? Masuk dengan nama lain</button></>;
   return (
     <>
       {/* The team arrives without a new phase, so it is announced here. */}

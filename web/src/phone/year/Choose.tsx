@@ -72,7 +72,7 @@ function Weigh({ view, card, promises, onPick }: { view: PlayerView; card: CardV
   const ways = card.gamble
     ? [{ kalau: 'berhasil' as const, effects: card.gamble.berhasil }, { kalau: 'ketahuan' as const, effects: card.gamble.ketahuan }]
     : [{ kalau: undefined, effects: card.effects }];
-  const fallen = INDICATORS.filter(stat => ways.some(w => ruins(stats, w.effects, view.year).includes(stat)));
+  const fallen = INDICATORS.filter(stat => ways.some(w => ruins(stats, w.effects, view.crisis!.nanti).includes(stat)));
   const jubir = view.me.isSpokesperson;
   const next = ctx.members < 2 ? 'Nanti kamu sahkan.'
     : jubir ? 'Suara terbanyak kamu sahkan nanti.' : `Suara terbanyak disahkan Jubir${view.team!.spokesperson ? ` (${view.team!.spokesperson})` : ''}.`;

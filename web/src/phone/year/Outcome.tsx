@@ -47,15 +47,15 @@ export function OutcomeScreen({ view, now, send }: { view: PlayerView; now: () =
             </section>
           </SlideIn>
         )}
-        {board && <CountryCard board={board} notes={view.reveal?.why?.notes} />}
+        {board && <CountryCard board={board} sums={view.reveal?.why?.sums} />}
       </div>
     </Screen>
   );
 }
 
-/** The year's end on the country's meters and the number they add up to (indexNegara), each with what moved it most. */
-export function CountryCard({ board, notes }: { board: NonNullable<RevealProgress['board']>; notes?: Partial<Record<Indicator, string>> }) {
-  return <SlideIn><section className="card"><h2 className="kicker">Negara {indexNegara(board.after)}/10, dari semua batang kecuali kas</h2><PlainMeters stats={board.after} from={board.before} notes={notes} /></section></SlideIn>;
+/** The year's end on the country's meters and the number they add up to (indexNegara), each with everything that moved it. */
+export function CountryCard({ board, sums }: { board: NonNullable<RevealProgress['board']>; sums?: Partial<Record<Indicator, string>> }) {
+  return <SlideIn><section className="card"><h2 className="kicker">Negara {indexNegara(board.after)}/10, dari semua batang kecuali kas</h2><PlainMeters stats={board.after} from={board.before} notes={sums} exact /></section></SlideIn>;
 }
 
 /** How this year's bribe went, and what last year's did when it came out after all. */

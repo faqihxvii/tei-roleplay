@@ -94,6 +94,7 @@ function PlainScore({ view }: { view: PlayerView }) {
           <>
             {results.collapses.map(c => <p key={c} className="font-bold">{COLLAPSE_LABEL[c]}.</p>)}
             <p>{mine.score ? 'Misi Oknum berhasil. Tim lain 0 poin.' : scoringOknum ? `Timmu 0 poin. ${ROLE_LABEL[scoringOknum]} ternyata Oknum, dan misinya berhasil.` : 'Tidak ada yang menang. Semua tim 0 poin.'}</p>
+            {mine.achieved && !mine.score && <p>Misimu tercapai, tetapi {signed(points.agenda)} poinnya hangus karena negara runtuh.</p>}
           </>
         ) : (
           <dl className="score-sum">

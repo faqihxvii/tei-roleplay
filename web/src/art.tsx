@@ -65,12 +65,27 @@ export function CrisisPhoto({ id, year }: { id: string; year: number }) {
   const photo = art.foto[id];
   if (!photo) return <CrisisArt id={id} className="fp-photo" caption={`Ilustrasi: krisis tahun ${year}`} />;
   // Decoded with the page, so a facilitator who prints the Edisi Khusus at once gets no empty frames.
+  return <Photo key={id} photo={photo} fallback={<CrisisArt id={id} className="fp-photo" caption={`Ilustrasi: krisis tahun ${year}`} />} />;
+}
+
+/** A dark plate until the photo is there; the credit comes with it, and a photo that fails gives way to the drawing. */
+function Photo({ photo, fallback }: { photo: ArtManifest['foto'][string]; fallback: ReactNode }) {
+  const [state, setState] = useState<'memuat' | 'ada' | 'gagal'>('memuat');
+  if (state === 'gagal') return <>{fallback}</>;
   return (
-    <figure className="fp-photo">
-      <img src={`/art/${photo.file}`} alt={photo.alt} width={960} height={640} decoding="sync" />
+    <figure className={`fp-photo${state === 'ada' ? '' : ' loading'}`}>
+      <img src={`/art/${photo.file}`} alt={photo.alt} width={960} height={640} decoding="sync" onLoad={() => setState('ada')} onError={() => setState('gagal')} />
       <figcaption>Foto: {photo.credit}</figcaption>
     </figure>
   );
+}
+
+/** Fetches every crisis photo ahead (under 1 MB in all), so the projector never opens a year on an empty frame. */
+export function usePreloadedPhotos(): void {
+  const { foto } = useArt();
+  useEffect(() => {
+    for (const { file } of Object.values(foto)) new Image().src = `/art/${file}`;
+  }, [foto]);
 }
 
 /**

@@ -292,8 +292,8 @@ export function resolveYear(state: GameState, decisions: YearDecisions, options:
   // 5. System rules, read from the state after steps 1-4.
   const systemDeltas: Delta[] = [];
   if (modifier.kind === 'endOfYear') systemDeltas.push(...toDeltas(modifier.effects, `krisis:${crisis.id}`));
-  // Pemula has no tax lever to pay the fixed yearly cost, so it starts with the escalation in year 3.
-  if (RULES.bebanRutinKas && (!isPemula(s) || s.year >= RULES.eskalasiKrisisMulaiTahun)) systemDeltas.push({ stat: 'kas', amount: -RULES.bebanRutinKas, cause: 'sistem:bebanRutin' });
+  // Pemula has no tax lever to pay a fixed yearly cost, and beginners cannot plan for a bill no card names.
+  if (RULES.bebanRutinKas && !isPemula(s)) systemDeltas.push({ stat: 'kas', amount: -RULES.bebanRutinKas, cause: 'sistem:bebanRutin' });
   const st = s.stats;
   if (s.bunga < RULES.inflasiBawaanDiBawahBunga) systemDeltas.push({ stat: 'harga', amount: 1, cause: 'sistem:inflasiBawaan' });
   const laba = Math.floor(st.kerja / RULES.labaUsahaPembagi);
@@ -309,7 +309,7 @@ export function resolveYear(state: GameState, decisions: YearDecisions, options:
   deltas.push(...systemDeltas);
 
   // 6. Year-end bookkeeping and the single collapse check.
-  s.austerity = s.stats.kas <= 2;
+  s.austerity = !isPemula(s) && s.stats.kas <= 2;
   if (s.stats.harga >= 7) s.counters.hargaPernahBahaya = true;
   if (s.stats.kerja <= 5) s.counters.kerjaPernahRendah = true;
   s.collapses = checkCollapses(s.stats);

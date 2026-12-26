@@ -4,7 +4,7 @@ import type { PlayerView } from '../../../../room/src/views';
 import { useArt } from '../../art';
 import { EffectIcon } from '../../plain/Effects';
 import { PlainMeters } from '../../plain/PlainMeter';
-import { alarms, METER_HINT } from '../../plain/words';
+import { alarms, lowerFirst, METER_HINT, phrase } from '../../plain/words';
 import { MissionProgress } from '../Mission';
 
 /**
@@ -19,6 +19,8 @@ export function ProblemCard({ view, slim = false, big = false, title = false }: 
   const shown = INDICATORS.filter((stat: Indicator) => view.stats![stat] !== crisis.statsBefore[stat] || danger.includes(stat));
   // Taught once, in the first year that counts, next to the first meters a team reads.
   const teach = view.year === 1 && !big;
+  const { krisis, tahunLalu } = crisis.nanti;
+  const coming = [krisis.length && `${lowerFirst(phrase(krisis))} karena krisis ini`, tahunLalu.length && `${lowerFirst(phrase(tahunLalu))} dari pilihan tahun lalu`].filter(Boolean).join(', ');
   const goals = view.team!.agenda?.mission?.goals ?? [];
   const words = crisis.problem ?? crisis.title;
   const Sentence = title ? 'h1' : 'p';
@@ -33,6 +35,7 @@ export function ProblemCard({ view, slim = false, big = false, title = false }: 
           {shown.length > 0 && (
             <div>
               <PlainMeters brief stats={view.stats!} from={crisis.statsBefore} only={shown} warn={warn} />
+              {coming && <p className="meter-coming">Akhir tahun: {coming}.</p>}
               {teach && <p className="meter-hint">{METER_HINT}</p>}
             </div>
           )}

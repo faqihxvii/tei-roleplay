@@ -40,13 +40,9 @@ export function statName(stat: Stat, role?: Role): string {
 /** Whether a change is good news: falling Harga and Keresahan are, everything else should rise. */
 export const isGoodChange = ({ stat, amount }: Change) => (isPublic(stat) ? isGood(stat, amount) : amount > 0);
 
-/** "naik", "naik banyak", "melonjak" and the way down. "Anjlok" sounds bad, so a good fall is "turun jauh". */
-export function changeVerb(change: Change): string {
-  const { amount } = change;
-  const size = Math.min(Math.abs(amount), 3);
-  if (size === 0) return 'tetap';
-  if (amount > 0) return ['naik', 'naik banyak', 'melonjak'][size - 1]!;
-  return ['turun', 'turun banyak', isGoodChange(change) ? 'turun jauh' : 'anjlok'][size - 1]!;
+/** "naik 2", "turun 1": the exact step, so what a choice says is what the meter does. */
+export function changeVerb({ amount }: Change): string {
+  return amount ? `${amount > 0 ? 'naik' : 'turun'} ${Math.abs(amount)}` : 'tetap';
 }
 
 export const list = (names: string[]) => (names.length < 3 ? names.join(' dan ') : `${names.slice(0, -1).join(', ')}, dan ${names.at(-1)}`);
@@ -54,7 +50,7 @@ export const list = (names: string[]) => (names.length < 3 ? names.join(' dan ')
 export const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
 export const upperFirst = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
-/** Changes as one phrase: "Harga dan keresahan turun, kepercayaan naik". Empty when nothing changes. */
+/** Changes as one phrase: "Harga dan keresahan turun 1, kepercayaan naik 2". Empty when nothing changes. */
 export function phrase(changes: readonly Change[], role?: Role): string {
   // Another team's own number means nothing to this reader: it moves neither the country nor any points here.
   const byVerb = new Map<string, string[]>();
@@ -97,29 +93,30 @@ export function alarms(stats: Record<Indicator, number>): { stats: Indicator[]; 
     if (collapse === null) continue;
     if (Math.abs(stats[stat] - collapse) <= NEAR_END) warn[stat] = `${upperFirst(statName(stat))} ${stats[stat] === collapse ? 'sudah' : 'hampir'} ${endWord(stat)}.`;
   }
-  if (pushes.length && stats.keresahan + pushes.length >= 10 - NEAR_END) {
-    warn.keresahan = `${warn.keresahan ? `${stats.keresahan >= 10 ? 'Sudah' : 'Hampir'} mentok! ` : ''}Akhir tahun naik karena ${list(pushes)}.`;
+  if (pushes.length) {
+    warn.keresahan = `${warn.keresahan ? `${stats.keresahan >= 10 ? 'Sudah' : 'Hampir'} mentok! ` : ''}Akhir tahun naik ${pushes.length} karena ${list(pushes)}.`;
   }
   return { stats: INDICATORS.filter(stat => warn[stat] || ['bahaya', 'kolaps'].includes(statusOf(stat, stats[stat]).level)), warn };
 }
 
-/** Meters that would stand at their end after `changes` and what the year's end adds by itself. */
-export function ruins(stats: Record<Indicator, number>, changes: readonly Change[], year: number): Indicator[] {
-  const bill: Change[] = year >= RULES.eskalasiKrisisMulaiTahun ? [{ stat: 'kas', amount: -RULES.bebanRutinKas }] : [];
-  const after = previewStats(stats, [...changes, ...bill]);
-  const end = previewStats(after, [{ stat: 'keresahan', amount: unrestPushes(after).length }]);
+/** Meters that would stand at their end after `changes`, last year's results, the crisis's own rule and the unrest that comes by itself. */
+export function ruins(stats: Record<Indicator, number>, changes: readonly Change[], nanti: { krisis: readonly Change[]; tahunLalu: readonly Change[] }): Indicator[] {
+  // Unrest is read before the crisis's rule lands, as in game.ts.
+  const after = previewStats(stats, [...changes, ...nanti.tahunLalu]);
+  const end = previewStats(after, [...nanti.krisis, { stat: 'keresahan', amount: unrestPushes(after).length }]);
   return INDICATORS.filter(stat => statusOf(stat, end[stat]).level === 'kolaps');
 }
 
 /** What a meter says beside its bar. `preview` is a choice not made yet: which way it goes, and whether it ends in danger. */
 export function meterText(stat: Indicator, from: number, to: number, preview = false): string {
   const level = levelWord(stat, to).toLowerCase();
-  if (!preview) return from === to ? upperFirst(level) : `${to > from ? 'Naik' : 'Turun'}, ${level}`;
+  if (!preview) return `${from === to ? 'Tetap' : upperFirst(changeVerb({ stat, amount: to - from }))}, ${level}`;
   if (from === to) return level === 'aman' || level === 'waspada' ? 'tetap' : `tetap ${level}`;
-  const way = isGood(stat, to - from) ? 'membaik' : 'memburuk';
+  const good = isGood(stat, to - from);
+  const way = `${good ? 'membaik' : 'memburuk'} jadi ${to}`;
   const after = statusOf(stat, to).level;
   if (after === 'aman' || after === 'waspada') return way;
-  return `${way}, ${way === 'membaik' && after === statusOf(stat, from).level ? 'masih ' : ''}${level}`;
+  return `${way}, ${good && after === statusOf(stat, from).level ? 'masih ' : ''}${level}`;
 }
 
 /** The board if only these changes happened, kept on the 0–10 scale. */

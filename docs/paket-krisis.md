@@ -42,7 +42,7 @@ Kartu krisis yang paling terasa adalah yang beritanya masih diingat murid. Karen
 8. **Periksa.**
    ```bash
    npm test                                      # anatomi kartu, nama polos, kalimat masalah, sumber, foto, ilustrasi, deck, jawaban krisis
-   npm run sim -- --pemula --pack <yyyy-mm>      # kelas campuran sebaiknya bertahan sekitar 60–70%
+   npx tsx engine/sim/kelas.ts                   # baris "kelas" sebaiknya selamat 40–60%
    npm run sim -- --pack <yyyy-mm>
    npm run lint && npm run build
    ```

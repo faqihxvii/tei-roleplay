@@ -261,6 +261,16 @@ export async function createRoomServer(options: RoomServerOptions) {
             }
           }
           break;
+        case 'leave':
+          room.leave(playerId, t);
+          // The seat is gone, so a closing socket has nobody left to mark as disconnected.
+          for (const other of live.conns) {
+            if (other.playerId !== playerId) continue;
+            if (other !== conn) send(other.ws, { t: 'kicked' });
+            other.playerId = undefined;
+            other.ws.close(4000, 'left');
+          }
+          break;
         case 'startBriefing': room.startBriefing(t); break;
         case 'next': room.next(t); break;
         case 'begin': room.begin(message.practice, t); break;

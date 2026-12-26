@@ -32,7 +32,7 @@ export function PemulaResults({ view, print }: { view: HostView; print: boolean 
       <div className={`ending ${results.ending}`}>
         <h1>{fell ? 'Negara runtuh' : ENDING_LABEL[results.ending]}</h1>
         {fell
-          ? <p>{upperFirst(ruinText(results.collapses))} di tahun {results.timeline.at(-1)!.year}. {anyPoints ? 'Tim lain dapat 0 poin.' : 'Semua tim dapat 0 poin.'}</p>
+          ? <p>{upperFirst(ruinText(results.collapses))} di tahun {results.timeline.at(-1)!.year}. {anyPoints ? 'Tim lain dapat 0 poin.' : 'Semua tim dapat 0 poin, juga yang misinya tercapai.'}</p>
           : <p>Angka negara {results.index}/10: semua tim {part(view.points.bonus[results.ending])}.{results.ending !== 'sejahtera' && ` Sejahtera mulai ${indexFor('sejahtera')}.`}</p>}
         <p className="ending-winner">{winnerLine(ranked, fell)}</p>
         {fell && <p>{lessonText(results.collapses)}</p>}

@@ -172,6 +172,8 @@ interface Common extends Clock {
     didYouKnow: { title: string; source: string; url: string } | null;
     opening: { stat: Stat; amount: number }[];
     statsBefore: PublicStats;
+    /** Pemula: what still lands on the country at year end whatever the teams choose. */
+    nanti: { krisis: EffectView[]; tahunLalu: EffectView[] };
   } | null;
   /** Whether this year has a Negosiasi step (Pemula: from year 2). */
   negosiasi: boolean;
@@ -326,6 +328,19 @@ function cardView(game: GameState, role: Role, id: string): CardView {
   };
 }
 
+/**
+ * What still lands at this year's end whatever the teams choose: the crisis's own rule, and choices of
+ * earlier years. Both are public, and only the country's meters are told.
+ */
+function comingEffects(game: GameState): { krisis: EffectView[]; tahunLalu: EffectView[] } {
+  const { modifier } = getCrisis(game.crisisId);
+  const country = (effects: Effects) => effectViews(effects).filter(e => isIndicator(e.stat));
+  return {
+    krisis: modifier.kind === 'endOfYear' ? country(modifier.effects) : [],
+    tahunLalu: country(addUp(...game.pipeline.filter(e => e.dueYear === game.year).map(e => e.effects))),
+  };
+}
+
 function decisionContext(room: Room, role: Role): DecisionContext {
   const s = room.state;
   const game = s.game!;
@@ -461,6 +476,7 @@ function common(room: Room): Common {
       didYouKnow: REAL_WORLD[card.id] ? { title: REAL_WORLD[card.id]!.title, source: REAL_WORLD[card.id]!.source, url: REAL_WORLD[card.id]!.url } : null,
       opening: game.openingDeltas.filter(d => isIndicator(d.stat)).map(d => ({ stat: d.stat, amount: d.amount })),
       statsBefore: publicStats(last?.statsAfter ?? INITIAL_STATS, last?.bungaAfter ?? 3),
+      nanti: s.options.mode === 'pemula' ? comingEffects(game) : { krisis: [], tahunLalu: [] },
     };
   }
 
@@ -468,14 +484,16 @@ function common(room: Room): Common {
   const year = room.inPractice ? 0 : room.year;
   const pemula = s.options.mode === 'pemula';
   const index = stats && indexNegara(stats);
+  // Negosiasi needs two teams with a phone; Room.canNegotiate skips the step by the same count.
+  const talks = ROLES.length - s.offlineRoles.length >= 2;
   return {
     code: s.code,
     phase: s.phase,
     step: s.step,
     year,
     maxYears: game?.maxYears ?? 5,
-    negosiasi: !pemula || year >= RULES.pemulaBertahap.negosiasi,
-    aturanBaru: !pemula ? null : year === RULES.pemulaBertahap.negosiasi ? 'negosiasi' : year === RULES.pemulaBertahap.efekTertunda ? 'efekTertunda' : null,
+    negosiasi: talks && (!pemula || year >= RULES.pemulaBertahap.negosiasi),
+    aturanBaru: !pemula ? null : talks && year === RULES.pemulaBertahap.negosiasi ? 'negosiasi' : year === RULES.pemulaBertahap.efekTertunda ? 'efekTertunda' : null,
     points: SCORE,
     practice: room.inPractice,
     options: { ...s.options },
