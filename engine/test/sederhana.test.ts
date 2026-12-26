@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Rng } from '../src/rng';
-import { BUTUH, mainkanTahun, mulai, NYAWA_AWAL, pemenang, perTim, pilihanKomputer, runtuh, TARGET_KOIN, type Permainan, type PerTim, type Pilihan } from '../src/sederhana/aturan';
+import { BUTUH, mainkanTahun, mulai, komputer, KOMPUTER_LICIN, nasibKoin, NYAWA_AWAL, pemenang, perTim, runtuh, TARGET_KOIN, type Permainan, type PerTim, type Pilihan } from '../src/sederhana/aturan';
 import { DILEMA, DILEMA_IDS } from '../src/sederhana/krisis';
 import { ROLES, type Role } from '../src/types';
 
@@ -43,14 +43,53 @@ test('only a promise to help can be broken', () => {
   assert.deepEqual(p.riwayat[0]!.ingkar, ['buruh']);
 });
 
-test('computer teams alone always bring the country through with every team winning', () => {
-  for (let seed = 0; seed < 300; seed++) {
+test('computer teams keep their word, except the two sly ones now and then', () => {
+  let janjiBantu = 0, ingkar = 0;
+  for (let seed = 1; seed <= 400; seed++) {
     const rng = new Rng(seed);
     let p: Permainan = mulai(seed, DILEMA_IDS);
-    while (!p.selesai) p = mainkanTahun(p, pilihanKomputer(p, rng), {});
-    assert.equal(p.nyawa, NYAWA_AWAL);
-    assert.equal(pemenang(p).length, ROLES.length, `seed ${seed}`);
+    while (!p.selesai) {
+      const { janji, pilihan } = komputer(p, rng);
+      const h = mainkanTahun(p, pilihan, janji).riwayat.at(-1)!;
+      assert.ok(h.ingkar.every(r => KOMPUTER_LICIN.includes(r)));
+      janjiBantu += KOMPUTER_LICIN.filter(r => janji[r] === 'bantu' && p.koin[r] < TARGET_KOIN).length;
+      ingkar += h.ingkar.length;
+      p = mainkanTahun(p, pilihan, janji);
+    }
   }
+  assert.ok(ingkar / janjiBantu > 0.15 && ingkar / janjiBantu < 0.25, `${ingkar} of ${janjiBantu}`);
+});
+
+test('among computers a player who keeps promises wins more often than one who lies, and neither always wins', () => {
+  const menang = (bohong: boolean) => {
+    let n = 0;
+    for (let seed = 1; seed <= 3000; seed++) {
+      const rng = new Rng(seed);
+      const aku = ROLES[seed % ROLES.length]!;
+      let p: Permainan = mulai(seed, DILEMA_IDS);
+      while (!p.selesai) {
+        const k = komputer(p, rng);
+        // Takes a coin whenever the others' promises make it look safe; the liar promises to help all the same.
+        const aman = ROLES.filter(r => r !== aku && k.janji[r] === 'bantu').length >= BUTUH[p.tahun - 1]!;
+        const ambil: Pilihan = aman && p.koin[aku] < TARGET_KOIN ? 'untung' : 'bantu';
+        p = mainkanTahun(p, { ...k.pilihan, [aku]: ambil }, { ...k.janji, [aku]: bohong ? 'bantu' : ambil });
+      }
+      if (pemenang(p).includes(aku)) n++;
+    }
+    return n / 3000;
+  };
+  const jujur = menang(false), pembohong = menang(true);
+  assert.ok(jujur > pembohong + 0.08, `honest ${jujur}, liar ${pembohong}`);
+  assert.ok(jujur > 0.6 && jujur < 0.9, `honest ${jujur}`);
+});
+
+test('the end accounts for every coin the country offered', () => {
+  let p = mulai(1, DILEMA_IDS);
+  p = mainkanTahun(p, untungOleh('buruh'), {});
+  assert.deepEqual(nasibKoin(p), { total: 10, diambil: 1, gagal: 0, sisa: 2, takSempat: 7 });
+  for (let i = 0; i < 3; i++) p = mainkanTahun(p, untungOleh(...ROLES), {});
+  assert.ok(runtuh(p));
+  assert.deepEqual(nasibKoin(p), { total: 10, diambil: 1, gagal: 6, sisa: 2, takSempat: 1 });
 });
 
 test('every crisis is complete, short and free of real names', () => {

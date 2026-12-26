@@ -92,13 +92,13 @@ function TeamDots({ view, now }: { view: HostView; now: () => number }) {
       <p className="sr-only" role="status">{readyText(view)}</p>
       <ul aria-label="Tim">
         {view.teams.map(team => {
-          const done = team.locked || team.ready;
+          const done = team.locked || (team.ready && !team.offline);
           return (
             <li key={team.role} className={done ? 'done' : ''} {...roleProps(team.role)}>
               <Portrait role={team.role} expression={done ? 'senang' : 'tenang'} fallback={<RoleMark role={team.role} small />} />
               <span className="team-dots-name">{team.label}</span>
-              <span className="team-dot" aria-hidden="true">{done ? <EffectIcon kind="baik" /> : `${team.proposers}/${team.members}`}</span>
-              <span className="sr-only">{done ? 'Siap' : `${team.proposers} dari ${team.members} sudah memilih`}</span>
+              <span className="team-dot" aria-hidden="true">{done ? <EffectIcon kind="baik" /> : team.offline ? '…' : `${team.proposers}/${team.members}`}</span>
+              <span className="sr-only">{done ? 'Siap' : team.offline ? 'Menunggu fasilitator' : `${team.proposers} dari ${team.members} sudah memilih`}</span>
             </li>
           );
         })}

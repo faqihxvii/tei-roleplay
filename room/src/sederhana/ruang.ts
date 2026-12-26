@@ -1,5 +1,5 @@
 import { Rng } from '../../../engine/src/rng';
-import { jumlahIngkar, mainkanTahun, mulai, pemenang, perTim, pilihanKomputer, runtuh, type Permainan, type PerTim, type Pilihan } from '../../../engine/src/sederhana/aturan';
+import { jumlahIngkar, komputer, mainkanTahun, mulai, pemenang, perTim, runtuh, type Permainan, type PerTim, type Pilihan } from '../../../engine/src/sederhana/aturan';
 import { DILEMA_IDS } from '../../../engine/src/sederhana/krisis';
 import { ROLES, type Role } from '../../../engine/src/types';
 import { ADD_TIME_MS, cleanNickname, MAX_PLAYERS, RoomError, type AssignMode, type Player } from '../room';
@@ -228,9 +228,10 @@ export class RuangSederhana {
   private bukaTahun(now: number): void {
     const s = this.s;
     s.suara = {};
-    s.komputer = pilihanKomputer(s.game!, new Rng((s.seed + s.game!.tahun * 7919) >>> 0));
+    const { janji, pilihan } = komputer(s.game!, new Rng((s.seed + s.game!.tahun * 7919) >>> 0));
+    s.komputer = pilihan;
     s.janji = {};
-    for (const role of ROLES) if (this.isKomputer(role)) s.janji[role] = s.komputer[role];
+    for (const role of ROLES) if (this.isKomputer(role)) s.janji[role] = janji[role];
     this.enter('janji', now);
   }
 

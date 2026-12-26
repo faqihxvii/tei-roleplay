@@ -110,9 +110,31 @@ await host.locator('.sd-layar').waitFor({ state: 'detached' });
 await shot(host, '9-akhir');
 await shot(phones[0], '9-hp-akhir');
 await host.getByRole('button', { name: 'Main lagi' }).click();
-await host.getByRole('button', { name: 'Mulai Tahun 1' }).waitFor();
-await phones[0].reload();
 await phones[0].getByText('Kumpulkan 2 koin sebelum negara runtuh').waitFor();
+await host.getByRole('button', { name: 'Mulai Tahun 1' }).click();
+// The same class again: nobody helps, so the country falls in its third year. The facilitator skips every scene.
+for (let y = 1; y <= 3; y++) {
+  await host.getByRole('button', { name: 'Mulai memilih' }).click();
+  for (const [i, p] of phones.entries()) {
+    await p.getByRole('radio', { name: /Ambil untung: 1 koin/ }).check();
+    if (y === 1 && i === 3) {
+      // One team is still choosing: opening now asks first, and "no" changes nothing.
+      let tanya = '';
+      host.once('dialog', d => { tanya = d.message(); void d.dismiss(); });
+      await host.getByRole('button', { name: 'Buka pilihan' }).click();
+      if (!/Serikat Buruh belum memilih/.test(tanya)) errors.push(`konfirmasi: "${tanya}"`);
+    }
+    await p.getByRole('button', { name: 'Kirim pilihan' }).click();
+  }
+  await host.getByRole('button', { name: 'Lewati' }).click();
+  await host.getByRole('button', { name: /^Lanjut ke Tahun|^Lihat hasil akhir/ }).click();
+}
+await host.getByRole('button', { name: 'Lewati' }).click();
+await host.getByText('Negara runtuh. Semua tim kalah.').waitFor();
+await host.getByText(/^Negara menyediakan 10 koin: .*hangus karena krisis gagal/).waitFor();
+await host.getByText('Siapa yang kalian percaya, dan kenapa?').waitFor();
+await shot(host, '9-akhir-runtuh');
+await phones[0].reload();
 await browser.close();
 if (errors.length) { console.error(errors.join('\n')); process.exit(1); }
 console.log('Mode Sederhana: selesai tanpa kesalahan.');

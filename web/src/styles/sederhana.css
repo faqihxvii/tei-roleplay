@@ -63,6 +63,8 @@
   .sd-cap { position: absolute; top: var(--spacing-3); left: 50%; padding: var(--spacing-1) var(--spacing-3); border: var(--border-strong); border-radius: var(--radius-small); background: var(--color-surface); color: var(--tei-red-600); font-size: var(--text-sm); font-weight: var(--font-weight-black); white-space: nowrap; transform: translateX(-50%) rotate(-6deg); }
   .sd-layar { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: var(--color-highlight); }
   .sd-layar .adegan { width: min(100vw, 100dvh * 16 / 9); border: 0; border-radius: 0; }
+  .sd-lewati { position: absolute; right: var(--spacing-6); bottom: var(--spacing-6); }
+  .sd-tanya { font-size: var(--text-lg); line-height: var(--leading-snug); font-weight: var(--font-weight-bold); }
   .sd-penutup { display: flex; flex-direction: column; gap: var(--spacing-2); }
   .sd-riwayat { display: flex; justify-content: center; gap: var(--spacing-1); }
   .sd-riwayat li { display: grid; place-items: center; width: 1.75rem; height: 1.75rem; border: var(--border-strong); border-radius: var(--radius-small); font-size: var(--text-xs); line-height: var(--leading-snug); font-weight: var(--font-weight-black); }

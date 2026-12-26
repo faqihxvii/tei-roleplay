@@ -63,17 +63,27 @@ test('the team decides by majority; a tie goes to the first vote; silence helps'
   assert.equal(room.step, 'hasil');
 });
 
-test('empty teams are played by the computer, which says what it does', () => {
+test('empty teams are played by the computer; the screens say which ones may break a promise, never that one will', () => {
   const room = keTahun1(ruang(2));
   const view = tampilanHost(room);
   assert.deepEqual(view.tim.map(t => t.komputer), [false, false, true, true, true]);
   assert.ok(view.tim.slice(2).every(t => t.janji));
+  assert.deepEqual(view.tim.map(t => t.licin), [false, false, true, false, false]);
   room.next(T0);
   room.pilih('p0', 'bantu', T0);
   room.pilih('p1', 'bantu', T0);
   const h = tampilanHost(room).hasil!;
-  assert.ok(h.teratasi);
-  for (const r of ROLES.slice(2)) assert.equal(h.pilihan[r], h.janji[r]);
+  for (const r of ROLES.slice(3)) assert.equal(h.pilihan[r], h.janji[r]);
+  // Another year where the sly team does break its word: the promise shown before the reveal gives nothing away.
+  let ingkar = 0;
+  for (let seed = 1; seed <= 60; seed++) {
+    const r2 = keTahun1(ruang(2, seed));
+    if (r2.state.janji.pengusaha !== 'bantu' || r2.state.komputer!.pengusaha !== 'untung') continue;
+    ingkar++;
+    assert.equal(tampilanHost(r2).tim[2]!.janji, 'bantu');
+    assert.equal(tampilanHost(r2).hasil, null);
+  }
+  assert.ok(ingkar > 0);
 });
 
 test('a phone that dropped out does not hold up the class', () => {

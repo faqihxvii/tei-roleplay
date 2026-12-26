@@ -18,7 +18,13 @@ Satu pilihan yang diulang lima tahun. Mode ini terbuka di `/host`. Versi lengkap
 | Pilih | 45 detik | Siapa yang sudah memilih | Pilihan rahasia |
 | Hasil | sampai fasilitator lanjut | Pilihan dibuka satu per satu, lalu animasi | "Lihat layar depan", lalu hasil timnya |
 
-Suara terbanyak menentukan pilihan tim; kalau seri, yang lebih dulu dipilih. Tim yang tidak memilih dianggap membantu. Tim tanpa pemain dimainkan komputer, yang selalu menepati janjinya. Langkah Pilih selesai sendiri begitu semua pemain yang tersambung sudah memilih.
+Suara terbanyak menentukan pilihan tim; kalau seri, yang lebih dulu dipilih. Tim yang tidak memilih dianggap membantu. Tim tanpa pemain dimainkan komputer. Langkah Pilih selesai sendiri begitu semua pemain yang tersambung sudah memilih.
+
+## Komputer
+
+- Bank Sentral, Serikat Buruh, dan Masyarakat selalu menepati janji. Pemerintah dan Pengusaha kadang ingkar: peluangnya 20%, selama tim itu belum punya 2 koin. Layar depan menuliskan sifat tiap tim.
+- Komputer mendahulukan tim yang paling jarang ingkar, lalu yang koinnya paling sedikit. Jadi tim yang berbohong menunggu giliran lebih lama.
+- Bermain sendirian melawan komputer, pemain yang jujur menang sekitar 77% dan pemain yang berbohong sekitar 60%. Tanpa kedua sifat ini, keduanya selalu menang.
 
 ## Hasil simulasi
 

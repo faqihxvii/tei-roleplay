@@ -98,3 +98,11 @@ export function endExpression(team: { score: number; achieved: boolean }, collap
   if (!team.achieved) return 'marah';
   return 'tenang';
 }
+
+/** The same for the crisis drawings of Mode Sederhana. */
+export function usePreloadedCrises(): void {
+  const { crisis } = useArt();
+  useEffect(() => {
+    for (const file of Object.values(crisis)) if (file) new Image().src = `/art/${file}`;
+  }, [crisis]);
+}

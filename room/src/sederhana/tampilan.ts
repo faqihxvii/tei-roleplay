@@ -1,4 +1,4 @@
-import { BUTUH, jumlahIngkar, NYAWA_AWAL, TAHUN_AKHIR, TARGET_KOIN, type HasilTahun, type Pilihan } from '../../../engine/src/sederhana/aturan';
+import { BUTUH, jumlahIngkar, KOMPUTER_LICIN, nasibKoin, NYAWA_AWAL, TAHUN_AKHIR, TARGET_KOIN, type HasilTahun, type Pilihan } from '../../../engine/src/sederhana/aturan';
 import { dilema } from '../../../engine/src/sederhana/krisis';
 import { ROLES, type Role } from '../../../engine/src/types';
 import type { FaseSederhana, LangkahSederhana, RuangSederhana } from './ruang';
@@ -9,6 +9,8 @@ import type { FaseSederhana, LangkahSederhana, RuangSederhana } from './ruang';
 export interface TimView {
   role: Role;
   komputer: boolean;
+  /** A computer team that sometimes breaks its promise. */
+  licin: boolean;
   koin: number;
   ingkar: number;
   janji: Pilihan | null;
@@ -32,7 +34,7 @@ interface Umum {
   krisis: { id: string; judul: string; cerita: string } | null;
   /** The year just revealed. */
   hasil: (HasilTahun & { kalimat: string; cuitan: { nama: string; isi: string }; aksi: Record<Role, string> }) | null;
-  akhir: { runtuh: boolean; pemenang: Role[]; tahun: { tahun: number; judul: string; teratasi: boolean; pilihan: Record<Role, Pilihan> }[] } | null;
+  akhir: { runtuh: boolean; pemenang: Role[]; nasib: ReturnType<typeof nasibKoin>; tahun: { tahun: number; judul: string; teratasi: boolean; pilihan: Record<Role, Pilihan> }[] } | null;
 }
 
 export interface HostSederhana extends Umum {
@@ -61,7 +63,7 @@ function umum(room: RuangSederhana): Umum {
     jenis: 'sederhana', code: s.code, phase: s.phase, step: s.step, tahun, tahunAkhir: TAHUN_AKHIR, target: TARGET_KOIN,
     nyawa: game?.nyawa ?? NYAWA_AWAL, nyawaAwal: NYAWA_AWAL, butuh: BUTUH[tahun - 1]!, phaseEndsAt: s.phaseEndsAt, pausedMs: s.pausedMs,
     tim: ROLES.map(role => ({
-      role, komputer: room.isKomputer(role), koin: game?.koin[role] ?? 0, ingkar: ingkar?.[role] ?? 0,
+      role, komputer: room.isKomputer(role), licin: room.isKomputer(role) && KOMPUTER_LICIN.includes(role), koin: game?.koin[role] ?? 0, ingkar: ingkar?.[role] ?? 0,
       janji: s.janji[role] ?? null, sudahMemilih: s.step === 'pilih' && room.sudahMemilih(role),
     })),
     krisis: kartu && { id: kartu.id, judul: kartu.judul, cerita: kartu.cerita },
@@ -72,7 +74,7 @@ function umum(room: RuangSederhana): Umum {
       aksi: Object.fromEntries(ROLES.map(r => [r, kartu.opsi[r][last.pilihan[r]]])) as Record<Role, string>,
     },
     akhir: s.phase === 'selesai' && game ? {
-      runtuh: room.hasilAkhir().runtuh, pemenang: room.hasilAkhir().pemenang,
+      runtuh: room.hasilAkhir().runtuh, pemenang: room.hasilAkhir().pemenang, nasib: nasibKoin(game),
       tahun: game.riwayat.map(h => ({ tahun: h.tahun, judul: dilema(h.krisisId).judul, teratasi: h.teratasi, pilihan: h.pilihan })),
     } : null,
   };
