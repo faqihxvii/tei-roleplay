@@ -51,8 +51,9 @@
   /* Only where there is a pointer: on a touch screen the hover colour would stick after a tap. */
   @media (hover: hover) { .btn:hover:not(:disabled) { background: var(--color-sunken); color: var(--color-ink); } }
   .btn:active:not(:disabled), .btn.holding { transform: translateY(4px); box-shadow: 0 1px 0 var(--color-ink); }
-  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
   .btn.primary, .btn.hold { background: var(--color-brand); color: var(--color-on-inverse); }
+  /* Flat and grey, so it cannot be taken for a button that is ready. */
+  .btn:disabled, .btn.primary:disabled { border-style: dashed; background: var(--color-sunken); color: var(--color-muted); box-shadow: none; cursor: not-allowed; }
   @media (hover: hover) { .btn:is(.primary, .hold):hover:not(:disabled) { background: var(--tei-red-800); color: var(--color-on-inverse); } }
   /* A smaller step beside the main action ("Ganti kebijakan"), and every button off the phone. */
   .btn.small, :is(.host, .console-panel, .edisi) .btn:not(.big) { min-height: var(--spacing-control); font-size: var(--text-sm); }

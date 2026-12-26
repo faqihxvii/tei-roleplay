@@ -81,13 +81,38 @@ export const pemenang = (p: Permainan): Role[] => (p.selesai && !runtuh(p) ? ROL
 /** Broken promises to help, per team, over the game so far. */
 export const jumlahIngkar = (p: Permainan): PerTim<number> => perTim(r => p.riwayat.filter(h => h.ingkar.includes(r)).length);
 
+/** What became of the coins the years offered: taken, lost with a failed crisis, left lying, or never reached. */
+export function nasibKoin(p: Permainan) {
+  const jatah = BUTUH.map(k => ROLES.length - k);
+  const n = { total: 0, diambil: 0, gagal: 0, sisa: 0, takSempat: 0 };
+  jatah.forEach((k, i) => {
+    const h = p.riwayat[i];
+    n.total += k;
+    if (!h) n.takSempat += k;
+    else if (!h.teratasi) n.gagal += k;
+    else { n.diambil += h.dapatKoin.length; n.sisa += k - h.dapatKoin.length; }
+  });
+  return n;
+}
+
+/** Computer teams that sometimes break a promise to help; the other three never do. Every screen says which is which. */
+export const KOMPUTER_LICIN: readonly Role[] = ['pemerintah', 'pengusaha'];
+export const PELUANG_INGKAR = 0.2;
+
 /**
- * What a team nobody plays does. The free places go to the teams with the fewest coins, in a random
- * order among equals; the computer says so in its promise and keeps it, so it is a neighbour a class
- * can plan around and never the reason a crisis fails.
+ * What the teams nobody plays promise and do. The free places go to the teams that broke the fewest
+ * promises, then to those with the fewest coins, so a player who lies waits longer for a turn. A sly
+ * team that still needs a coin may take one after promising to help: without that, a player among
+ * computers could trust every word and never lose.
  */
-export function pilihanKomputer(p: Permainan, rng: Rng): PerTim<Pilihan> {
-  const urut = rng.shuffle(ROLES).sort((a, b) => p.koin[a] - p.koin[b]).filter(r => p.koin[r] < TARGET_KOIN);
+export function komputer(p: Permainan, rng: Rng): { janji: PerTim<Pilihan>; pilihan: PerTim<Pilihan> } {
+  const ingkar = jumlahIngkar(p);
+  const urut = rng.shuffle(ROLES).sort((a, b) => ingkar[a] - ingkar[b] || p.koin[a] - p.koin[b]).filter(r => p.koin[r] < TARGET_KOIN);
   const bebas = urut.slice(0, ROLES.length - BUTUH[p.tahun - 1]!);
-  return perTim(r => (bebas.includes(r) ? 'untung' : 'bantu'));
+  const janji = perTim<Pilihan>(r => (bebas.includes(r) ? 'untung' : 'bantu'));
+  const pilihan = perTim<Pilihan>(r => {
+    const tergoda = rng.next() < PELUANG_INGKAR;
+    return tergoda && KOMPUTER_LICIN.includes(r) && p.koin[r] < TARGET_KOIN ? 'untung' : janji[r];
+  });
+  return { janji, pilihan };
 }

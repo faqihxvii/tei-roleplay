@@ -180,11 +180,11 @@ export function TalkingTeams({ view, votes = false }: { view: HostView; votes?: 
   return (
     <section className="team-row" aria-label="Tim">
       {view.teams.map(team => {
-        const done = team.locked || team.ready;
+        const done = team.locked || (team.ready && !team.offline);
         return (
           <TeamTile
             key={team.role} role={team.role} label={team.label} done={done} expression={done ? 'senang' : 'tenang'}
-            status={team.offline ? 'Lewat fasilitator' : done ? 'Siap' : 'Masih diskusi'}
+            status={done ? 'Siap' : team.offline ? 'Menunggu fasilitator' : 'Masih diskusi'}
             note={votes && !done && !team.offline ? `${team.proposers} dari ${team.members} sudah memilih` : undefined}
           />
         );

@@ -2,9 +2,9 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ROLE_LABEL } from '../../../engine/src/content/roles';
 import type { ClientMessage } from '../../../room/src/protocol';
 import type { HostSederhana as View, TimView } from '../../../room/src/sederhana/tampilan';
-import { CARA_MAIN, DAFTAR } from '../../motion/index.js';
+import { CARA_MAIN, DAFTAR, type AdeganId } from '../../motion/index.js';
 import { cueBus } from '../audio/bus';
-import { CrisisArt, Portrait, type Expression } from '../art';
+import { CrisisArt, Portrait, usePreloadedCrises, type Expression } from '../art';
 import { AvControls } from '../Console';
 import { JoinPanel, Teams } from '../lobi';
 import { roleProps, StepAnnouncer, TeiLogo, Timer, useSequence } from '../shared';
@@ -21,6 +21,7 @@ export const fase = (view: { phase: string; step: string | null }) =>
 
 export function HostSederhana({ view, now, send }: { view: View; now: () => number; send: Send }) {
   useSuara(view);
+  usePreloadedCrises();
   if (view.phase === 'gabung') return <Lobi view={view} send={send} />;
   if (view.phase === 'aturan') return <Aturan view={view} send={send} />;
   if (view.phase === 'selesai') return <Akhir view={view} send={send} />;
@@ -78,7 +79,7 @@ function Lobi({ view, send }: { view: View; send: Send }) {
         </section>
       </div>
       <Teams view={{ players: view.players, spokespeople: {}, offlineRoles: [] }} editable send={send} />
-      <p className="lobby-help">Pemain otomatis masuk ke tim terkecil. Tim yang kosong dimainkan komputer.</p>
+      <p className="lobby-help">Pemain otomatis masuk ke tim terkecil. Seret nama untuk memindahkannya. Tim yang kosong dimainkan komputer, yang mendahulukan tim yang menepati janji.</p>
     </>
   );
 }
@@ -113,7 +114,7 @@ function Kotak({ tim, view, koin = tim.koin, ingkar = tim.ingkar, muka = 'tenang
       <div className="sd-muka"><Portrait role={tim.role} expression={muka} /></div>
       <h2>{ROLE_LABEL[tim.role]}</h2>
       <Koin punya={koin} target={view.target} />
-      <p className="sd-ingkar">{tim.komputer ? 'Dimainkan komputer' : ingkar ? `${ingkar}× ingkar janji` : '\u00a0'}</p>
+      <p className="sd-ingkar">{[tim.komputer && (tim.licin ? 'Komputer, kadang ingkar' : 'Komputer, tepat janji'), ingkar > 0 && `${ingkar}× ingkar${tim.komputer ? '' : ' janji'}`].filter(Boolean).join(' · ') || '\u00a0'}</p>
       <div className="sd-status">{children}</div>
     </article>
   );
@@ -123,10 +124,15 @@ function Tahun({ view, now, send }: { view: View; now: () => number; send: Send 
   const janji = view.step === 'janji';
   const pembantu = view.tim.filter(t => t.janji === 'bantu').length;
   const krisis = view.krisis!;
+  const belum = view.tim.filter(t => !t.sudahMemilih).map(t => ROLE_LABEL[t.role]);
+  const lanjut = () => {
+    if (!janji && belum.length && !confirm(`${belum.join(', ')} belum memilih dan akan dianggap membantu. Buka sekarang?`)) return;
+    send({ t: 'next' });
+  };
   return (
     <>
       <StepAnnouncer label={`Tahun ${view.tahun} · ${janji ? 'Bicara dan berjanji' : 'Pilih diam-diam'}`} />
-      <Bar view={view}><Jam view={view} send={send} /><button type="button" className="btn primary" onClick={() => send({ t: 'next' })}>{janji ? 'Mulai memilih' : 'Buka pilihan'}</button></Bar>
+      <Bar view={view}><Jam view={view} send={send} /><button type="button" className="btn primary" onClick={lanjut}>{janji ? 'Mulai memilih' : 'Buka pilihan'}</button></Bar>
       <section className="sd-atas">
         <div className="card sd-krisis">
           <CrisisArt id={krisis.id} className="sd-gambar" />
@@ -155,10 +161,25 @@ function Tahun({ view, now, send }: { view: View; now: () => number; send: Send 
   );
 }
 
+/** A scene over the whole screen; whoever has seen it can pass it. */
+function LayarAdegan({ id, onSelesai }: { id: AdeganId; onSelesai: () => void }) {
+  return <div className="sd-layar"><Adegan id={id} onSelesai={onSelesai} /><button type="button" className="btn sd-lewati" onClick={onSelesai}>Lewati</button></div>;
+}
+
+/** Where the country's coins went, in one line: the why behind the result. */
+function kalimatKoin({ total, diambil, gagal, sisa, takSempat }: NonNullable<View['akhir']>['nasib']): string {
+  const bagian = [
+    `${diambil || 'tidak ada yang'} kalian ambil`, gagal > 0 && `${gagal} hangus karena krisis gagal`,
+    sisa > 0 && `${sisa} dibiarkan padahal aman diambil`, takSempat > 0 && `${takSempat} belum sempat dibagikan`,
+  ].filter(Boolean);
+  return `Negara menyediakan ${total} koin: ${new Intl.ListFormat('id').format(bagian as string[])}.`;
+}
+
 function Hasil({ view, send }: { view: View; send: Send }) {
   const h = view.hasil!;
-  const dibuka = useSequence(view.tim.length, BUKA_MS, view.tahun);
+  const urutan = useSequence(view.tim.length, BUKA_MS, view.tahun);
   const [tamat, setTamat] = useState(false);
+  const dibuka = tamat ? view.tim.length : urutan;
   const semua = dibuka >= view.tim.length;
   const membantu = view.tim.slice(0, dibuka).filter(t => h.pilihan[t.role] === 'bantu').length;
   useEffect(() => { if (dibuka) cueBus.emit(['kartu.buka']); }, [dibuka]);
@@ -168,9 +189,11 @@ function Hasil({ view, send }: { view: View; send: Send }) {
     <>
       <StepAnnouncer label={tamat ? `Tahun ${view.tahun} · ${h.teratasi ? 'Krisis teratasi' : 'Krisis gagal diatasi'}` : `Tahun ${view.tahun} · Buka pilihan`} />
       <Bar view={view} nyawa={tamat || h.teratasi ? view.nyawa : view.nyawa + 1}>
-        {tamat && <button type="button" className="btn primary" onClick={() => send({ t: 'next' })}>{terakhir ? 'Lihat hasil akhir' : `Lanjut ke Tahun ${view.tahun + 1}`}</button>}
+        {tamat
+          ? <button type="button" className="btn primary" onClick={() => send({ t: 'next' })}>{terakhir ? 'Lihat hasil akhir' : `Lanjut ke Tahun ${view.tahun + 1}`}</button>
+          : <button type="button" className="btn" onClick={() => setTamat(true)}>Lewati</button>}
       </Bar>
-      {semua && !tamat && <div className="sd-layar"><Adegan id={h.teratasi ? 'teratasi' : 'gagal'} onSelesai={() => setTamat(true)} /></div>}
+      {semua && !tamat && <LayarAdegan id={h.teratasi ? 'teratasi' : 'gagal'} onSelesai={() => setTamat(true)} />}
       <section className="sd-atas">
         <div className="card sd-krisis">
           <CrisisArt id={h.krisisId} className="sd-gambar" />
@@ -221,11 +244,12 @@ function Akhir({ view, send }: { view: View; send: Send }) {
   return (
     <>
       <StepAnnouncer label={a.runtuh ? 'Negara runtuh' : 'Negara selamat'} />
-      {!tamat && <div className="sd-layar"><Adegan id={a.runtuh ? 'runtuh' : 'selamat'} onSelesai={() => setTamat(true)} /></div>}
+      {!tamat && <LayarAdegan id={a.runtuh ? 'runtuh' : 'selamat'} onSelesai={() => setTamat(true)} />}
       <Bar view={view}><button type="button" className="btn primary" onClick={() => send({ t: 'mainLagi' })}>Main lagi</button></Bar>
       <section className="sd-penutup">
         <h1 className="chapter-question">{a.runtuh ? 'Negara runtuh. Semua tim kalah.' : n === 5 ? 'Negara selamat. Semua tim menang!' : n ? `Negara selamat. ${n} tim menang.` : 'Negara selamat, tetapi tidak ada yang menang.'}</h1>
-        <p className="chapter-hint">{a.runtuh ? 'Nyawa negara habis, jadi koin tidak ada artinya.' : `Tim yang menang mengumpulkan ${view.target} koin.`}</p>
+        <p className="chapter-hint">{kalimatKoin(a.nasib)}</p>
+        <p className="sd-tanya">Siapa yang kalian percaya, dan kenapa?</p>
       </section>
       <section className="sd-tims" aria-label="Hasil tiap tim">
         {view.tim.map(t => {

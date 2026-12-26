@@ -97,7 +97,7 @@ function Janji({ view, send }: { view: PemainSederhana; send: Send }) {
         <OptionTile name="janji" checked={janji === 'bantu'} onChange={() => send({ t: 'janji', pilihan: 'bantu' })} title="Kami akan bantu" note={opsi!.bantu} />
         <OptionTile name="janji" checked={janji === 'untung'} onChange={() => send({ t: 'janji', pilihan: 'untung' })} title="Kami mau ambil untung" note={opsi!.untung} />
       </fieldset>
-      <p>Bicara dulu dengan tim lain: siapa membantu tahun ini, siapa tahun depan?</p>
+      <p>{view.tahun === view.tahunAkhir ? 'Ini tahun terakhir. Bicara dulu dengan tim lain: siapa yang membantu?' : 'Bicara dulu dengan tim lain: siapa membantu tahun ini, siapa tahun depan?'}</p>
     </Screen>
   );
 }
@@ -107,12 +107,20 @@ function Pilih({ view, send }: { view: PemainSederhana; send: Send }) {
   const [draf, setDraf] = useState<Pilihan | null>(suaraku);
   const janji = view.tim.find(t => t.role === role)!.janji;
   const terkirim = suaraku !== null && draf === suaraku;
+  // Between the tap and the room's answer; given up after a while, so a lost message can be sent again.
+  const [mengirim, setMengirim] = useState(false);
+  useEffect(() => {
+    if (!mengirim) return;
+    if (terkirim) return setMengirim(false);
+    const id = setTimeout(() => setMengirim(false), 3000);
+    return () => clearTimeout(id);
+  }, [mengirim, terkirim]);
   const teman = anggota.filter(a => !a.aku);
   const suara = (p: Pilihan) => teman.filter(a => a.suara === p).length;
   return (
     <Screen
       title="Pilih diam-diam"
-      action={<button type="button" className="btn primary" disabled={!draf || terkirim} onClick={() => draf && send({ t: 'pilih', pilihan: draf })}>{terkirim ? 'Terkirim' : suaraku ? 'Ganti pilihan' : 'Kirim pilihan'}</button>}
+      action={<button type="button" className="btn primary" disabled={!draf || terkirim || mengirim} onClick={() => { if (draf) { send({ t: 'pilih', pilihan: draf }); setMengirim(true); } }}>{!draf ? 'Pilih salah satu dulu' : terkirim ? 'Terkirim' : mengirim ? 'Mengirim…' : suaraku ? 'Ganti pilihan' : 'Kirim pilihan'}</button>}
     >
       <Krisis view={view} />
       <fieldset className="tiles">
@@ -137,7 +145,7 @@ function Hasil({ view, send, tunggu }: { view: PemainSederhana; send: Send; tung
   const judul = dapat ? 'Kamu dapat 1 koin' : h.teratasi ? 'Krisis teratasi berkat kamu juga' : 'Krisis gagal diatasi';
   let sebab: ReactNode;
   if (dapat) sebab = `${h.pembantu} tim membantu, jadi untungmu aman.`;
-  else if (h.teratasi) sebab = 'Timmu membantu, jadi 0 koin tahun ini. Tagih giliranmu tahun depan.';
+  else if (h.teratasi) sebab = `Timmu membantu, jadi 0 koin tahun ini.${view.tahun < view.tahunAkhir ? ' Tagih giliranmu tahun depan.' : ''}`;
   else sebab = `Hanya ${h.pembantu} dari ${h.butuh} tim yang membantu. Semua 0 koin, dan negara kehilangan satu nyawa.`;
   return (
     <Screen title={judul} action={<ReactionBar onReact={kind => send({ t: 'react', kind })} />}>
